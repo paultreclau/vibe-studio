@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Vibe Studio" />
+  <meta name="theme-color" content="#f5f6fa" />
+  <title>Vibe Studio · 웹앱 제작 워크플로우</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%232563eb'/%3E%3Cpath d='M18 22l14 22 14-22' stroke='%23fff' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f5f6fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --accent: #7c3aed;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --warn: #d97706;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      line-height: 1.5;
+    }
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px calc(32px + env(safe-area-inset-bottom));
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #fff; font-weight: 800; font-size: 18px;
+      display: grid; place-items: center;
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 0; font-size: 12px; color: var(--muted); }
+    .icon-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      border-radius: 11px; padding: 8px 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Stepper */
+    .steps {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      margin-bottom: 14px;
+      background: var(--card); padding: 6px; border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+    .step-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 9px 4px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      cursor: pointer; text-align: center;
+    }
+    .step-btn.active { background: var(--primary); color: #fff; }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+    .sub { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+    label { display: block; font-size: 13px; font-weight: 700; margin: 12px 0 6px; }
+    textarea, input, select {
+      width: 100%; border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; font-size: 16px; font-family: inherit;
+      background: #fafafa; color: var(--text);
+    }
+    textarea:focus, input:focus, select:focus {
+      outline: none; border-color: var(--primary); background: #fff;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px; }
+    .chip {
+      border: 1px solid var(--border); background: #fff; color: var(--text);
+      border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .btn {
+      border: none; border-radius: 12px; padding: 13px 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-full { width: 100%; margin-top: 10px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .output-box {
+      background: #0f172a; color: #f8fafc; border-radius: 12px;
+      padding: 13px; font-size: 13.5px; line-height: 1.55;
+      white-space: pre-wrap; word-break: break-word;
+      max-height: 300px; overflow-y: auto; margin-top: 10px;
+      user-select: text; -webkit-user-select: text;
+    }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom));
+      transform: translateX(-50%); background: #111827; color: #fff;
+      padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+
+    .repo-item, .proj-item {
+      border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-top: 8px; background: #fafafa;
+    }
+    .repo-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .repo-name { font-weight: 800; font-size: 15px; }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: var(--primary-soft); color: var(--primary);
+    }
+    .badge.done { background: var(--green-soft); color: var(--green); }
+    .link-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .mini-link {
+      font-size: 12.5px; font-weight: 700; color: var(--primary);
+      text-decoration: none; background: #fff; border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 8px; cursor: pointer;
+    }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: none; align-items: flex-end; justify-content: center; z-index: 50;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 680px; background: #fff;
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+      max-height: 88vh; overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">V</div>
+        <div>
+          <h1>Vibe Studio</h1>
+          <p>기획 → Lovable → 피클 마무리 한 흐름</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="openSettings">⚙️ AI 설정</button>
+    </header>
+
+    <nav class="steps" aria-label="제작 단계">
+      <button class="step-btn active" data-tab="step1">1. 기획</button>
+      <button class="step-btn" data-tab="step2">2. Lovable</button>
+      <button class="step-btn" data-tab="step3">3. 피클수정</button>
+      <button class="step-btn" data-tab="step4">4. 내 앱</button>
+    </nav>
+
+    <!-- STEP 1: 기획 & 마스터 프롬프트 -->
+    <section id="step1" class="panel active">
+      <div class="card">
+        <h2>1단계 · 아이디어 → 마스터 프롬프트</h2>
+        <p class="sub">원하는 앱을 몇 줄로 적으면, 한 번에 통과할 지시서로 바꿔드려요.</p>
+
+        <label for="ideaInput">만들고 싶은 웹앱 아이디어</label>
+        <textarea id="ideaInput" placeholder="예: 매일 물 마신 잔 수랑 복약 체크하는 초간단 아이폰 웹앱. 큰 버튼 1번 누르면 +1 되고 오늘 기록만 깔끔하게 보여줘."></textarea>
+
+        <label>목적지 선택</label>
+        <div class="chips" id="targetChips">
+          <button class="chip on" data-val="lovable">Lovable용</button>
+          <button class="chip" data-val="gemini">제미나이(단일HTML)용</button>
+        </div>
+
+        <label>필수 조건 (눌러서 켜기/끄기)</label>
+        <div class="chips" id="optChips">
+          <button class="chip on" data-opt="아이폰 사파리 모바일 세로 화면 최적화(큰 터치 버튼, 16px 이상 입력창)">📱 아이폰 최적화</button>
+          <button class="chip on" data-opt="브라우저 localStorage에만 저장(외부 서버·로그인 없이)">💾 로컬 저장</button>
+          <button class="chip" data-opt="로그인 및 데이터베이스(Supabase/Cloud) 포함">🔐 로그인·DB</button>
+          <button class="chip on" data-opt="한국어 UI, 군더더기 없는 미니멀 디자인">🇰🇷 한국어 미니멀</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-outline" id="genTemplateBtn">⚡ 0초 템플릿</button>
+          <button class="btn btn-primary" id="genAiBtn">🧠 AI 정밀 생성</button>
+        </div>
+      </div>
+
+      <div class="card" id="promptResultCard" style="display:none;">
+        <h2>생성된 마스터 프롬프트</h2>
+        <p class="sub" id="promptMeta">복사한 뒤 Lovable 또는 제미나이에 바로 붙여넣으세요.</p>
+        <div class="output-box" id="promptOutput"></div>
+        <div class="btn-row">
+          <button class="btn btn-green" id="copyPromptBtn">📋 프롬프트 복사</button>
+          <button class="btn btn-accent" id="goStep2Btn">2단계로 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: Lovable & 제미나이 실행 -->
+    <section id="step2" class="panel">
+      <div class="card">
+        <h2>2단계 · Lovable / 제미나이에서 초안 뽑기</h2>
+        <p class="sub">1단계에서 복사한 프롬프트를 아래 서비스에 바로 붙여넣어 뼈대를 만드세요.</p>
+
+        <div class="btn-row">
+          <a class="btn btn-primary" href="https://lovable.dev/dashboard" target="_blank" rel="noopener">🚀 Lovable 열기</a>
+          <a class="btn btn-outline" href="https://gemini.google.com/app" target="_blank" rel="noopener">✨ 제미나이 열기</a>
+        </div>
+
+        <div style="margin-top:14px; font-size:13.5px; background:#f8fafc; padding:12px; border-radius:12px; border:1px solid var(--border);">
+          <strong>크레딧 아끼는 핵심 팁</strong><br />
+          • Lovable에서는 큰 수정 1~2번만 하고 <strong>상단 GitHub 아이콘 → 연결</strong>을 누르세요.<br />
+          • 문구·색깔·모바일 여백 같은 자잘한 수정은 <strong>3단계(피클)</strong>로 넘기면 무료예요!
+        </div>
+
+        <button class="btn btn-accent btn-full" id="goStep3Btn">저장소 연결했으면 3단계로 →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: GitHub 불러오기 & 피클 수정 요청서 -->
+    <section id="step3" class="panel">
+      <div class="card">
+        <h2>3단계 · @paultreclau 저장소 불러오기</h2>
+        <p class="sub">방금 Lovable에서 연결한 내 GitHub 저장소를 자동으로 불러옵니다.</p>
+        <button class="btn btn-outline btn-full" id="refreshReposBtn" style="margin-top:0;">🔄 GitHub 저장소 새로고침</button>
+        <div id="repoList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>피클에게 보낼 수정 요청서 만들기</h2>
+        <label for="pickleRepo">대상 저장소 이름</label>
+        <input id="pickleRepo" placeholder="예: my-water-tracker (위 목록을 누르면 자동 입력)" />
+
+        <label>기본 마무리 체크</label>
+        <div class="chips" id="pickleOpts">
+          <button class="chip on" data-p="아이폰 사파리 Safe Area 및 터치감 보정">📱 아이폰 보정</button>
+          <button class="chip on" data-p="한국어 문구 자연스럽게 다듬기">🇰🇷 한국어 다듬기</button>
+          <button class="chip on" data-p="보안·외부 통신 점검 후 반영">🔒 보안 점검</button>
+          <button class="chip" data-p="GitHub Pages 배포 상태 확인">🌐 Pages 확인</button>
+        </div>
+
+        <label for="pickleNote">추가로 고치고 싶은 점</label>
+        <textarea id="pickleNote" placeholder="예: 상단 버튼이 두 줄로 넘어가니 한 줄로 맞추고, 초기화 버튼은 빨간색으로 바꿔 줘."></textarea>
+
+        <button class="btn btn-primary btn-full" id="buildPickleReqBtn">📝 피클 요청서 만들기</button>
+        <div id="pickleReqWrap" style="display:none;">
+          <div class="output-box" id="pickleReqOutput"></div>
+          <button class="btn btn-green btn-full" id="copyPickleReqBtn">📋 복사해서 피클 채팅에 붙여넣기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: 내 웹앱 서랍 -->
+    <section id="step4" class="panel">
+      <div class="card">
+        <h2>4단계 · 내 웹앱 서랍</h2>
+        <p class="sub">만든 웹앱의 진행 상태와 접속 주소를 한곳에 모아 둡니다. (이 아이폰에만 저장)</p>
+        <label for="projName">앱 이름</label>
+        <input id="projName" placeholder="예: 물 마시기 체크" />
+        <label for="projUrl">접속 URL (Lovable 또는 GitHub Pages)</label>
+        <input id="projUrl" placeholder="https://paultreclau.github.io/..." />
+        <label for="projStage">진행 상태</label>
+        <select id="projStage">
+          <option value="기획 중">기획 중</option>
+          <option value="Lovable 초안">Lovable 초안</option>
+          <option value="피클 수정 중">피클 수정 중</option>
+          <option value="배포 완료">배포 완료</option>
+        </select>
+        <button class="btn btn-primary btn-full" id="addProjBtn">➕ 내 앱 서랍에 저장</button>
+      </div>
+      <div class="card">
+        <h2>저장된 웹앱 목록</h2>
+        <div id="projList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- AI 설정 모달 -->
+  <div class="modal-bg" id="settingsModal">
+    <div class="modal">
+      <h2 style="margin:0 0 6px;">⚙️ AI API 설정 (선택)</h2>
+      <p class="sub">키는 이 아이폰(localStorage)에만 저장되며 외부로 전송되지 않습니다.</p>
+      <label for="apiProvider">연결 방식</label>
+      <select id="apiProvider">
+        <option value="oneai">One AI (oneaiapikey.com)</option>
+        <option value="gemini">Google AI Studio (Gemini)</option>
+      </select>
+      <label for="apiModel">모델 ID</label>
+      <input id="apiModel" value="gemini-2.5-flash" />
+      <label for="apiKey">API Key</label>
+      <input id="apiKey" type="password" placeholder="sk-... 또는 AIza..." />
+      <div class="btn-row">
+        <button class="btn btn-outline" id="closeSettings">닫기</button>
+        <button class="btn btn-primary" id="saveSettings">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const GITHUB_USER = "paultreclau";
+    const LS_CFG = "vibe_studio_cfg_v1";
+    const LS_PROJS = "vibe_studio_projs_v1";
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+    function toast(msg) {
+      const el = $("#toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("복사했어요!");
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        toast("복사했어요!");
+      }
+    }
+
+    // Tabs
+    function switchTab(id) {
+      $$(".step-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === id));
+      $$(".panel").forEach((p) => p.classList.toggle("active", p.id === id));
+      if (id === "step3" && !$("#repoList").dataset.loaded) loadRepos();
+    }
+    $$(".step-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    $("#goStep2Btn").addEventListener("click", () => switchTab("step2"));
+    $("#goStep3Btn").addEventListener("click", () => switchTab("step3"));
+
+    // Chips
+    $("#targetChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      $$("#targetChips .chip").forEach((c) => c.classList.remove("on"));
+      btn.classList.add("on");
+    });
+    $("#optChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (btn) btn.classList.toggle("on");
+    });
+    $("#pickleOpts").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (btn) btn.classList.toggle("on");
+    });
+
+    function buildTemplatePrompt() {
+      const idea = $("#ideaInput").value.trim() || "(원하는 앱 기능을 여기에 적어 주세요)";
+      const target = $("#targetChips .chip.on")?.dataset.val || "lovable";
+      const opts = $$("#optChips .chip.on").map((c) => `- ${c.dataset.opt}`).join("\n");
+
+      if (target === "gemini") {
+        return `아이폰 사파리에서 쓸 정적 웹앱을 만들어 줘.
+
+[원하는 기능]
+${idea}
+
+[필수 조건]
+${opts}
+- HTML, CSS, JavaScript를 모두 포함한 단일 index.html 파일 1개로만 작성해 줘.
+- 코드 생략(... 등) 없이 처음부터 끝까지 완전한 코드 블록 1개로 출력해 줘.
+- 아이폰 Safe Area(env(safe-area-inset-*))와 '홈 화면에 추가' 메타태그를 넣어 줘.`;
+      }
+
+      return `Build a clean, mobile-first web app for iPhone Safari.
+
+[App Idea & Features]
+${idea}
+
+[Requirements]
+${opts}
+- Keep the first screen simple and immediately usable without clutter.
+- Use large touch-friendly buttons (min 44px height) and at least 16px font size on inputs to prevent iOS zoom.
+- Make all UI labels and placeholder text natural Korean.
+- Include clean empty/loading states and clear user feedback.`;
+    }
+
+    $("#genTemplateBtn").addEventListener("click", () => {
+      $("#promptOutput").textContent = buildTemplatePrompt();
+      $("#promptMeta").textContent = "0초 템플릿으로 생성했어요. 복사 후 바로 붙여넣으세요.";
+      $("#promptResultCard").style.display = "block";
+    });
+
+    $("#genAiBtn").addEventListener("click", async () => {
+      const idea = $("#ideaInput").value.trim();
+      if (!idea) { toast("먼저 아이디어를 적어 주세요."); return; }
+      const cfg = JSON.parse(localStorage.getItem(LS_CFG) || "{}");
+      if (!cfg.key) {
+        toast("⚙️ AI 설정에서 API 키를 먼저 저장해 주세요.");
+        openModal();
+        return;
+      }
+
+      const btn = $("#genAiBtn");
+      btn.disabled = true;
+      btn.textContent = "생성 중...";
+      const target = $("#targetChips .chip.on")?.dataset.val || "lovable";
+      const opts = $$("#optChips .chip.on").map((c) => c.dataset.opt).join(", ");
+      const sys = `너는 비개발자가 Lovable 또는 단일 HTML 웹앱을 한 번에 성공하도록 돕는 시니어 프로덕트 기획자다. 사용자의 짧은 아이디어를 받아 '${target}'에 바로 붙여넣을 수 있는 구체적이고 군더더기 없는 마스터 프롬프트 1개만 출력하라. 설명/인사말 없이 프롬프트 본문만 출력한다.`;
+      const userMsg = `아이디어: ${idea}\n조건: ${opts}`;
+
+      try {
+        let out = "";
+        if (cfg.provider === "gemini") {
+          const model = cfg.model || "gemini-2.5-flash";
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sys }] },
+              contents: [{ role: "user", parts: [{ text: userMsg }] }]
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || "Gemini 오류");
+          out = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        } else {
+          const model = cfg.model || "gemini-2.5-flash";
+          const res = await fetch("https://oneaiapikey.com/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.key}` },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: "system", content: sys }, { role: "user", content: userMsg }]
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data?.error?.message || "One AI 오류");
+          out = data?.choices?.[0]?.message?.content || "";
+        }
+        $("#promptOutput").textContent = out.trim() || buildTemplatePrompt();
+        $("#promptMeta").textContent = "AI가 구체화한 마스터 프롬프트예요. 복사 후 바로 붙여넣으세요.";
+        $("#promptResultCard").style.display = "block";
+      } catch (err) {
+        toast("AI 호출 실패: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🧠 AI 정밀 생성";
+      }
+    });
+
+    $("#copyPromptBtn").addEventListener("click", () => copyText($("#promptOutput").textContent));
+
+    // GitHub repos
+    async function loadRepos() {
+      const box = $("#repoList");
+      box.innerHTML = `<p class="sub">불러오는 중...</p>`;
+      try {
+        const res = await fetch(`https://api.github.com/users/${GITHUB_USER}/repos?sort=updated&per_page=15`);
+        if (!res.ok) throw new Error("GitHub 조회 실패");
+        const repos = await res.json();
+        box.dataset.loaded = "1";
+        if (!repos.length) {
+          box.innerHTML = `<p class="sub">아직 공개 저장소가 없어요.</p>`;
+          return;
+        }
+        box.innerHTML = "";
+        repos.forEach((r) => {
+          const div = document.createElement("div");
+          div.className = "repo-item";
+          const pagesUrl = `https://${GITHUB_USER}.github.io/${r.name}/`;
+          div.innerHTML = `
+            <div class="repo-head">
+              <span class="repo-name">${r.name}</span>
+              <span class="badge">${r.language || "Web"}</span>
+            </div>
+            <div class="link-row">
+              <button class="mini-link pick-repo" data-name="${r.name}">📝 수정 요청 대상 선택</button>
+              <a class="mini-link" href="${r.html_url}" target="_blank" rel="noopener">GitHub</a>
+              <a class="mini-link" href="${pagesUrl}" target="_blank" rel="noopener">Pages 열기</a>
+            </div>
+          `;
+          box.appendChild(div);
+        });
+      } catch (e) {
+        box.innerHTML = `<p class="sub">불러오기 실패: ${e.message}</p>`;
+      }
+    }
+    $("#refreshReposBtn").addEventListener("click", loadRepos);
+    $("#repoList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".pick-repo");
+      if (!btn) return;
+      $("#pickleRepo").value = btn.dataset.name;
+      toast(`'${btn.dataset.name}' 선택했어요!`);
+    });
+
+    // Pickle request builder
+    $("#buildPickleReqBtn").addEventListener("click", () => {
+      const repo = $("#pickleRepo").value.trim() || "(저장소 이름 입력)";
+      const checks = $$("#pickleOpts .chip.on").map((c) => `- ${c.dataset.p}`);
+      const note = $("#pickleNote").value.trim();
+      if (note) checks.push(`- ${note}`);
+      const txt = `GitHub 저장소 \`${GITHUB_USER}/${repo}\` 확인해서 아래 내용 수정 후 다시 올려줘.\n\n[요청 사항]\n${checks.join("\n")}`;
+      $("#pickleReqOutput").textContent = txt;
+      $("#pickleReqWrap").style.display = "block";
+    });
+    $("#copyPickleReqBtn").addEventListener("click", () => copyText($("#pickleReqOutput").textContent));
+
+    // Projects drawer
+    function getProjs() {
+      const saved = localStorage.getItem(LS_PROJS);
+      if (saved) return JSON.parse(saved);
+      const init = [
+        { name: "Croqui Studio", url: "https://paultreclau.github.io/croqui-studio/", stage: "배포 완료" },
+        { name: "AI 라우터", url: "https://paultreclau.github.io/ai--router/", stage: "배포 완료" }
+      ];
+      localStorage.setItem(LS_PROJS, JSON.stringify(init));
+      return init;
+    }
+    function renderProjs() {
+      const list = $("#projList");
+      const projs = getProjs();
+      list.innerHTML = "";
+      if (!projs.length) { list.innerHTML = `<p class="sub">저장된 앱이 없어요.</p>`; return; }
+      projs.forEach((p, idx) => {
+        const div = document.createElement("div");
+        div.className = "proj-item";
+        const isDone = p.stage === "배포 완료";
+        div.innerHTML = `
+          <div class="repo-head">
+            <span class="repo-name">${p.name}</span>
+            <span class="badge ${isDone ? "done" : ""}">${p.stage}</span>
+          </div>
+          <div class="link-row">
+            ${p.url ? `<a class="mini-link" href="${p.url}" target="_blank" rel="noopener">🌐 앱 열기</a>` : ""}
+            <button class="mini-link del-proj" data-idx="${idx}" style="color:#dc2626;">삭제</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+    $("#addProjBtn").addEventListener("click", () => {
+      const name = $("#projName").value.trim();
+      const url = $("#projUrl").value.trim();
+      const stage = $("#projStage").value;
+      if (!name) { toast("앱 이름을 입력해 주세요."); return; }
+      const projs = getProjs();
+      projs.unshift({ name, url, stage });
+      localStorage.setItem(LS_PROJS, JSON.stringify(projs));
+      $("#projName").value = "";
+      $("#projUrl").value = "";
+      renderProjs();
+      toast("내 앱 서랍에 저장했어요!");
+    });
+    $("#projList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".del-proj");
+      if (!btn) return;
+      const projs = getProjs();
+      projs.splice(Number(btn.dataset.idx), 1);
+      localStorage.setItem(LS_PROJS, JSON.stringify(projs));
+      renderProjs();
+    });
+
+    // Settings Modal
+    function openModal() {
+      const cfg = JSON.parse(localStorage.getItem(LS_CFG) || "{}");
+      $("#apiProvider").value = cfg.provider || "oneai";
+      $("#apiModel").value = cfg.model || (cfg.provider === "gemini" ? "gemini-2.5-flash" : "gemini-2.5-flash");
+      $("#apiKey").value = cfg.key || "";
+      $("#settingsModal").classList.add("open");
+    }
+    $("#openSettings").addEventListener("click", openModal);
+    $("#closeSettings").addEventListener("click", () => $("#settingsModal").classList.remove("open"));
+    $("#apiProvider").addEventListener("change", () => {
+      $("#apiModel").value = "gemini-2.5-flash";
+    });
+    $("#saveSettings").addEventListener("click", () => {
+      localStorage.setItem(LS_CFG, JSON.stringify({
+        provider: $("#apiProvider").value,
+        model: $("#apiModel").value.trim() || "gemini-2.5-flash",
+        key: $("#apiKey").value.trim()
+      }));
+      $("#settingsModal").classList.remove("open");
+      toast("AI 설정을 저장했어요!");
+    });
+
+    renderProjs();
+  </script>
+</body>
+</html>
