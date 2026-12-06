@@ -310,7 +310,7 @@
         <option value="gemini">Google AI Studio (Gemini)</option>
       </select>
       <label for="apiModel">모델 ID</label>
-      <input id="apiModel" value="gemini-2.5-flash" />
+      <input id="apiModel" value="qwen-qwen3.8-27b:free" />
       <label for="apiKey">API Key</label>
       <input id="apiKey" type="password" placeholder="sk-... 또는 AIza..." />
       <div class="btn-row">
@@ -452,8 +452,8 @@ ${opts}
           if (!res.ok) throw new Error(data?.error?.message || "Gemini 오류");
           out = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
         } else {
-          const model = cfg.model || "gemini-2.5-flash";
-          const res = await fetch("https://oneaiapikey.com/v1/chat/completions", {
+          const model = cfg.model || "qwen-qwen3.8-27b:free";
+          const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
             method: "POST",
             headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.key}` },
             body: JSON.stringify({
@@ -592,14 +592,14 @@ ${opts}
     function openModal() {
       const cfg = JSON.parse(localStorage.getItem(LS_CFG) || "{}");
       $("#apiProvider").value = cfg.provider || "oneai";
-      $("#apiModel").value = cfg.model || (cfg.provider === "gemini" ? "gemini-2.5-flash" : "gemini-2.5-flash");
+      $("#apiModel").value = cfg.model || (cfg.provider === "gemini" ? "gemini-2.5-flash" : "qwen-qwen3.8-27b:free");
       $("#apiKey").value = cfg.key || "";
       $("#settingsModal").classList.add("open");
     }
     $("#openSettings").addEventListener("click", openModal);
     $("#closeSettings").addEventListener("click", () => $("#settingsModal").classList.remove("open"));
     $("#apiProvider").addEventListener("change", () => {
-      $("#apiModel").value = "gemini-2.5-flash";
+      $("#apiModel").value = $("#apiProvider").value === "gemini" ? "gemini-2.5-flash" : "qwen-qwen3.8-27b:free";
     });
     $("#saveSettings").addEventListener("click", () => {
       localStorage.setItem(LS_CFG, JSON.stringify({
