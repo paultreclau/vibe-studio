@@ -308,14 +308,16 @@
           <span>FOCUSED PROMPT</span>
           <span class="badge" id="apiBadge">키 확인 중</span>
         </div>
-        <div class="prompt-box">
-          <textarea id="ideaInput" placeholder="예: 오늘 참은 커피(+4,500원)를 누르면 절약액이 커지는 OLED 다크 저금통 앱 만들어줘"></textarea>
+        <div class="prompt-box" style="position:relative;">
+          <button type="button" id="clearIdeaBtn" title="내용 지우기" style="position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--sub);font-size:12px;display:grid;place-items:center;cursor:pointer;">✕</button>
+          <textarea id="ideaInput" style="padding-right:30px;" placeholder="만들고 싶은 앱을 편하게 적어 보세요"></textarea>
           <div id="imgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
           <div class="engine-row">
             <div class="engine-chips">
               <label class="chip" style="cursor:pointer;">🖼️ 참고이미지 첨부<input type="file" id="refImgInput" accept="image/*" multiple style="display:none;" /></label>
+              <button type="button" class="chip" id="shuffleIdeaBtn">🎲 다른 예시</button>
             </div>
-            <span style="font-size:11px;color:var(--muted);">Gemini 우선 · 자동 전환</span>
+            <span style="font-size:11px;color:var(--muted);">자동 최적화</span>
           </div>
         </div>
         <div class="stack">
@@ -937,6 +939,34 @@
       location.replace(u.toString());
     });
 
+    const IDEA_EXAMPLES = [
+      "오늘 참은 커피(+4,500원)·택시(+8,000원)를 누르면 이번 달 절약액이 커지는 OLED 다크 저금통 앱 만들어줘",
+      "드로잉·유화 작업용 30분 집중 / 5분 휴식 원형 게이지 타이머와 일일 작업 횟수 기록 앱 만들어줘",
+      "카메라로 찍은 그림이나 참고 이미지를 흑백·고대비로 바로 전환하고 3분할 구도선을 겹쳐보는 뷰파인더 웹앱 만들어줘",
+      "당근마켓에 올릴 물건 이름과 상태만 고르면 깔끔한 판매글 문구를 바로 만들어주는 앱 만들어줘",
+      "부모님 병원 동행 시 챙길 서류·질문 목록을 체크하고 진료 메모를 저장하는 심플한 수첩 앱 만들어줘",
+      "매일 복용하는 약과 영양제 체크리스트와 남은 일수를 한눈에 보는 OLED 다크 복약 기록 앱 만들어줘",
+      "장보기 전 냉장고에 남은 재료와 살 목록을 1줄씩 적고 터치로 지우는 초간단 장바구니 앱 만들어줘"
+    ];
+
+    function setRandomIdea(excludeCurrent = false) {
+      const cur = ($("ideaInput").value || "").trim();
+      const pool = excludeCurrent ? IDEA_EXAMPLES.filter(x => x !== cur) : IDEA_EXAMPLES;
+      $("ideaInput").value = pool[Math.floor(Math.random() * pool.length)];
+      $("clearIdeaBtn").style.display = "grid";
+    }
+
+    $("ideaInput").addEventListener("input", () => {
+      $("clearIdeaBtn").style.display = $("ideaInput").value.trim() ? "grid" : "none";
+    });
+    $("clearIdeaBtn").addEventListener("click", () => {
+      $("ideaInput").value = "";
+      $("clearIdeaBtn").style.display = "none";
+      $("ideaInput").focus();
+    });
+    $("shuffleIdeaBtn").addEventListener("click", () => setRandomIdea(true));
+
+    setRandomIdea(false);
     renderMemos();
     renderMyApps();
     updateStatus();
