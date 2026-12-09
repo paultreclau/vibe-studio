@@ -783,7 +783,7 @@
         const rem = Number(res.headers.get("X-RateLimit-Remaining") || 0);
         const lim = Number(res.headers.get("X-RateLimit-Limit") || 0);
         const apiPct = lim ? ` · 1시간 리셋 ${Math.round((rem / lim) * 100)}% 남음` : "";
-        $("ghUsageText").innerHTML = `앱 <b>${repos.length}개</b>(무제한) · 누적 <b>${pctTxt}</b>${apiPct}`;
+        $("ghUsageText").innerHTML = `누적 용량 <b>${pctTxt}</b>${apiPct}`;
         const pages = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({ repo: r.name, url: `https://${r.owner.login}.github.io/${r.name}/` }));
         if (pages.length) {
           const merged = [...pages];
