@@ -361,6 +361,21 @@
           <button class="btn" id="copyFixesBtn">📦 수정요청서 복사 (피클·Lovable)</button>
         </div>
       </div>
+
+      <div class="card">
+        <button type="button" id="toggleDraftsBtn" style="width:100%;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:space-between;color:var(--text);cursor:pointer;">
+          <span style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--sub);">
+            <span style="font-size:16px;color:var(--text);">≡</span> 수정 중인 임시 작업
+          </span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <span class="badge" id="draftCountBadge">0건</span>
+            <span id="draftChevron" style="font-size:12px;color:var(--muted);">▾</span>
+          </span>
+        </button>
+        <div id="draftsPanel" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div id="draftsList" style="display:grid;gap:7px;"></div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 3: 배포 · 내 앱 -->
@@ -490,12 +505,15 @@
     const KEY_REPO = "vibe2_repo_name";
     const KEY_IDEA = "vibe2_idea_draft";
     const KEY_DIRTY = "vibe2_dirty";
+    const KEY_DRAFTS = "vibe2_drafts";
 
     let preferredEngine = "gemini";
     let refImages = []; // [{mimeType, dataUrl, base64}]
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let prevHtml = localStorage.getItem(KEY_PREV) || "";
     let isDirty = localStorage.getItem(KEY_DIRTY) === "1";
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem(KEY_DRAFTS) || "[]"); } catch {}
     let memos = [];
     try { memos = JSON.parse(localStorage.getItem(KEY_MEMOS) || "[]"); } catch {}
     let myApps = [];
@@ -532,6 +550,41 @@
       isDirty = markDirty;
       localStorage.setItem(KEY_DIRTY, markDirty ? "1" : "0");
       updateStatus();
+    }
+
+    function saveCurrentToDrafts() {
+      if (!isDirty || !currentHtml) return;
+      const title = ($("repoNameInput").value || "").trim() || ($("ideaInput").value || "").trim().slice(0, 18) || "임시 웹앱";
+      const entry = {
+        id: String(Date.now()),
+        title,
+        repo: ($("repoNameInput").value || "").trim(),
+        idea: ($("ideaInput").value || "").trim(),
+        html: currentHtml,
+        memos: [...memos],
+        lines: currentHtml.split("\n").length,
+        time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      };
+      drafts = [entry, ...drafts.filter(d => d.html !== currentHtml)].slice(0, 15);
+      localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+      renderDrafts();
+    }
+
+    function renderDrafts() {
+      $("draftCountBadge").textContent = `${drafts.length}건`;
+      $("draftCountBadge").className = drafts.length ? "badge ok" : "badge";
+      $("draftsList").innerHTML = drafts.length
+        ? drafts.map((d, i) => `
+            <div class="app-row">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(d.title || "임시 웹앱").replace(/</g, "&lt;")}</div>
+                <div style="font-size:11px;color:var(--muted);">${d.lines || 0}줄 · ${d.time || ""} · 메모 ${(d.memos || []).length}건</div>
+              </div>
+              <button type="button" class="mini-btn" data-draft-load="${i}">이어하기</button>
+              <button type="button" class="memo-del" data-draft-del="${i}" title="삭제">✕</button>
+            </div>
+          `).join("")
+        : `<div style="font-size:12px;color:var(--muted);">보관된 미배포 작업이 없어요.</div>`;
     }
 
     function undoCode() {
@@ -682,6 +735,7 @@
       if (!idea) { showToast("먼저 아이디어를 적어 주세요"); return; }
       $("genCodeBtn").disabled = true;
       $("genCodeBtn").textContent = "⏳ 코드 생성 중...";
+      saveCurrentToDrafts();
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
         const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, OLED 다크모드·애플 스타일·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 둥근 그라디언트 배경+이모지를 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 이모지로 뜨도록). 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
@@ -743,7 +797,8 @@
     $("confirmImportBtn").addEventListener("click", () => {
       const code = $("extHtmlInput").value.trim();
       if (!code) { showToast("HTML 코드를 붙여넣어 주세요"); return; }
-      setCode(code, true);
+      saveCurrentToDrafts();
+      setCode(code, true, true);
       $("importHtmlDialog").close();
       showToast("✅ 외부 HTML 불러옴! 미리보기·수정 가능");
       switchTab("fix");
@@ -834,6 +889,7 @@
           owner = me.login || owner;
         }
         showToast(`${repo} 불러오는 중...`);
+        saveCurrentToDrafts();
         const fj = await (await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers })).json();
         const decoded = decodeURIComponent(escape(atob((fj.content || "").replace(/\s+/g, ""))));
         $("repoNameInput").value = repo;
@@ -941,6 +997,7 @@
       updateStatus();
     });
     $("resetDraftBtn").addEventListener("click", () => {
+      saveCurrentToDrafts();
       currentHtml = ""; prevHtml = ""; isDirty = false; memos = [];
       localStorage.removeItem(KEY_CODE); localStorage.removeItem(KEY_PREV);
       localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
@@ -1065,7 +1122,45 @@
     } else {
       setRandomIdea(false);
     }
+    $("toggleDraftsBtn").addEventListener("click", () => {
+      const open = $("draftsPanel").style.display === "none";
+      $("draftsPanel").style.display = open ? "block" : "none";
+      $("draftChevron").textContent = open ? "▴" : "▾";
+    });
+    $("draftsList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-draft-del]");
+      if (del) {
+        drafts.splice(Number(del.dataset.draftDel), 1);
+        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        renderDrafts();
+        showToast("임시 작업 삭제됨");
+        return;
+      }
+      const load = e.target.closest("[data-draft-load]");
+      if (load) {
+        const idx = Number(load.dataset.draftLoad);
+        const item = drafts[idx];
+        if (!item) return;
+        drafts.splice(idx, 1);
+        saveCurrentToDrafts();
+        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        $("repoNameInput").value = item.repo || "";
+        localStorage.setItem(KEY_REPO, item.repo || "");
+        if (item.idea) {
+          $("ideaInput").value = item.idea;
+          localStorage.setItem(KEY_IDEA, item.idea);
+          $("clearIdeaBtn").style.display = "grid";
+        }
+        memos = [...(item.memos || [])];
+        renderMemos();
+        setCode(item.html, true, true);
+        renderDrafts();
+        showToast(`✅ '${item.title}' 이어서 작업합니다`);
+      }
+    });
+
     renderMemos();
+    renderDrafts();
     renderMyApps();
     updateStatus();
     syncRepos(true);
