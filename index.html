@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Vibe Studio" />
   <meta name="theme-color" content="#05060a" />
   <title>Vibe Studio Pro</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3" />
   <style>
     :root {
       --bg: #05060a;
@@ -738,7 +738,7 @@
       saveCurrentToDrafts();
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
-        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, OLED 다크모드·애플 스타일·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 둥근 그라디언트 배경+이모지를 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 이모지로 뜨도록). 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
+        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, OLED 다크모드·애플 스타일·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 그라디언트(#2a2c32 → #0e0f12) 배경과 그 이모지를 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 무채색 배경 위 이모지로 뜨도록). 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
         setCode(html, true);
         if (!$("repoNameInput").value.trim()) {
           try {
