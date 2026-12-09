@@ -297,6 +297,10 @@
         <span style="font-size:12.5px;font-weight:700;color:var(--sub);">내 웹앱 목록 (열기 · 불러와 수정)</span>
         <button type="button" id="syncReposBtn" style="border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">🔄 목록 동기화</button>
       </div>
+      <div id="ghUsageBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--sub);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;">
+        <span id="ghUsageText">GitHub 사용량 확인 중...</span>
+        <a href="https://github.com/settings/billing" target="_blank" style="color:var(--blue);text-decoration:none;font-weight:600;flex-shrink:0;">대역폭 ↗</a>
+      </div>
       <div class="app-links" id="myAppsList" style="grid-template-columns:1fr;margin-bottom:10px;"></div>
       <div class="app-links">
         <a class="app-link" href="https://lovable.dev/" target="_blank"><span>❤️ Lovable</span><span>열기 ↗</span></a>
@@ -454,6 +458,15 @@
         const res = await fetch(endpoint, { headers });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const repos = await res.json();
+        const totalKb = repos.reduce((acc, r) => acc + (Number(r.size) || 0), 0);
+        const totalMb = (totalKb / 1024).toFixed(2);
+        const rem = res.headers.get("X-RateLimit-Remaining");
+        const lim = res.headers.get("X-RateLimit-Limit");
+        const usageEl = $("ghUsageText");
+        if (usageEl) {
+          const apiTxt = rem && lim ? ` · API ${rem}/${lim}` : "";
+          usageEl.textContent = `저장소 ${repos.length}개 · ${totalMb} MB${apiTxt}`;
+        }
         const pagesRepos = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({
           repo: r.name,
           url: `https://${r.owner.login}.github.io/${r.name}/`
