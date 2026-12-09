@@ -786,10 +786,14 @@
         const res = await fetch(token ? "https://api.github.com/user/repos?sort=updated&per_page=25" : "https://api.github.com/users/paultreclau/repos?sort=updated&per_page=25", { headers });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const repos = await res.json();
-        const mb = (repos.reduce((a, r) => a + (Number(r.size) || 0), 0) / 1024).toFixed(2);
-        const rem = res.headers.get("X-RateLimit-Remaining");
-        const lim = res.headers.get("X-RateLimit-Limit");
-        $("ghUsageText").textContent = `저장소 ${repos.length}개 · ${mb} MB${rem && lim ? ` · API ${rem}/${lim}` : ""}`;
+        const totalKb = repos.reduce((acc, r) => acc + (Number(r.size) || 0), 0);
+        const totalMb = totalKb / 1024;
+        const pct = Math.max(0.01, (totalMb / 1024) * 100);
+        const pctTxt = pct < 0.1 ? "0.1% 미만" : `${pct.toFixed(1)}%`;
+        const rem = Number(res.headers.get("X-RateLimit-Remaining") || 0);
+        const lim = Number(res.headers.get("X-RateLimit-Limit") || 0);
+        const apiPct = lim ? ` · 시간당 한도 ${Math.round((rem / lim) * 100)}% 남음` : "";
+        $("ghUsageText").innerHTML = `앱 <b>${repos.length}개</b> (개수 무제한) · 용량 <b>${pctTxt}</b> 사용 <span style="color:var(--green);">(여유)</span>${apiPct}`;
         const pages = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({ repo: r.name, url: `https://${r.owner.login}.github.io/${r.name}/` }));
         if (pages.length) {
           const merged = [...pages];
