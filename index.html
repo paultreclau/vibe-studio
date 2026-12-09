@@ -339,6 +339,14 @@
     <section class="tab-pane" id="pane-fix">
       <div class="card">
         <div class="card-label">
+          <span>TARGET APP · 1탭 바로 불러오기</span>
+          <button type="button" id="fixRefreshAppsBtn" style="border:none;background:none;color:var(--blue);font-size:11px;font-weight:700;cursor:pointer;padding:0;">🔄 목록</button>
+        </div>
+        <div id="fixAppChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
           <span>LIVE PREVIEW</span>
           <span class="badge" id="previewStatus">대기 중</span>
         </div>
@@ -843,6 +851,12 @@
             : `<button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>`}
         </div>
       `).join("");
+      const curRepo = ($("repoNameInput").value || "").trim();
+      const editable = myApps.filter(a => a.repo !== "vibe-studio");
+      $("fixAppChips").innerHTML = [
+        `<button type="button" class="chip ${!curRepo ? "on" : ""}" data-fix-repo="">✨ 현재 작업</button>`,
+        ...editable.map(a => `<button type="button" class="chip ${curRepo === a.repo ? "on" : ""}" data-fix-repo="${a.repo}">🌐 ${a.repo}</button>`)
+      ].join("");
     }
 
     async function syncRepos(silent = false) {
@@ -878,11 +892,8 @@
       }
     }
 
-    $("syncReposBtn").addEventListener("click", () => syncRepos(false));
-    $("myAppsList").addEventListener("click", async (e) => {
-      const btn = e.target.closest(".mini-btn");
-      if (!btn) return;
-      const repo = btn.dataset.repo;
+    async function loadRepoForEdit(repo) {
+      if (!repo) return;
       const token = (localStorage.getItem(KEY_GH) || "").trim();
       const headers = { "Accept": "application/vnd.github+json" };
       if (token) headers["Authorization"] = `Bearer ${token}`;
@@ -899,9 +910,25 @@
         $("repoNameInput").value = repo;
         localStorage.setItem(KEY_REPO, repo);
         setCode(decoded, true, false);
+        renderMyApps();
         showToast(`✅ ${repo} 불러옴!`);
         switchTab("fix");
       } catch { showToast("불러오기 실패"); }
+    }
+
+    $("syncReposBtn").addEventListener("click", () => syncRepos(false));
+    $("fixRefreshAppsBtn").addEventListener("click", () => syncRepos(false));
+    $("fixAppChips").addEventListener("click", (e) => {
+      const c = e.target.closest("[data-fix-repo]");
+      if (!c) return;
+      const repo = c.dataset.fixRepo;
+      if (!repo) { $("resetDraftBtn").click(); return; }
+      loadRepoForEdit(repo);
+    });
+    $("myAppsList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".mini-btn");
+      if (!btn) return;
+      loadRepoForEdit(btn.dataset.repo);
     });
 
     $("deployGhBtn").addEventListener("click", async () => {
