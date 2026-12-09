@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Vibe Studio 2.0" />
@@ -24,13 +24,15 @@
       --orange: #ff9f0a;
       --red: #ff453a;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     html, body {
       margin: 0; padding: 0;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
       line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
     }
     .wrap {
       max-width: 640px;
@@ -76,7 +78,7 @@
       border-radius: 12px;
       padding: 11px 12px;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 16px;
       outline: none;
     }
     select:focus, input:focus, textarea:focus { border-color: var(--blue); }
