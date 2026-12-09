@@ -274,9 +274,16 @@
     <!-- 4단계: 배포 · 내 앱 바로가기 -->
     <section class="card">
       <div class="step-head">
-        <div class="step-title"><span class="step-num">4</span>내 웹앱 · 배포 도구</div>
-        <span class="badge ok">GitHub Pages</span>
+        <div class="step-title"><span class="step-num" id="s4Num">4</span>배포 · 내 앱 바로열기</div>
+        <span class="badge" id="ghBadge">GitHub 토큰 미설정</span>
       </div>
+      <input type="text" id="repoNameInput" placeholder="저장소 이름 (예: water-tracker, 소문자/하이픈)" style="margin-bottom:8px;" />
+      <div class="btn-row" style="margin-top:0;margin-bottom:10px;">
+        <button class="btn primary" id="deployGhBtn">🚀 GitHub 직접 배포</button>
+        <button class="btn" id="copyPickleDeployBtn">📋 피클 배포 복사</button>
+        <button class="btn" id="downloadHtmlBtn">⬇️ HTML 저장</button>
+      </div>
+      <div id="deployResult" style="display:none;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:10px;padding:9px 11px;margin-bottom:10px;"></div>
       <div class="app-links">
         <a class="app-link" href="https://paultreclau.github.io/ai--router/" target="_blank"><span>🧭 AI 라우터</span><span>열기 ↗</span></a>
         <a class="app-link" href="https://paultreclau.github.io/my-library/" target="_blank"><span>📚 my-library</span><span>열기 ↗</span></a>
@@ -298,10 +305,13 @@
 
   <!-- Settings Dialog -->
   <dialog id="settingsDialog">
-    <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API 키 설정 (로컬 저장)</h3>
-    <p style="margin:0 0 10px;font-size:12.5px;color:var(--sub);">AI 라우터에 저장한 Google AI Studio 키가 있으면 그대로 복사해 넣으시면 됩니다.</p>
+    <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API · GitHub 설정 (로컬 저장)</h3>
+    <p style="margin:0 0 10px;font-size:12.5px;color:var(--sub);">모든 키는 이 아이폰 브라우저에만 저장되며 외부 서버로 전송되지 않습니다.</p>
     <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Google AI Studio API Key (gemini-3.5-flash-lite)</label>
     <input type="password" id="gemKeyInput" placeholder="AIza..." style="margin-bottom:12px;" />
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">GitHub Token (피클 없이 직접 생성·배포용)</label>
+    <input type="password" id="ghTokenInput" placeholder="ghp_... 또는 github_pat_..." style="margin-bottom:6px;" />
+    <a href="https://github.com/settings/tokens/new?scopes=repo&description=Vibe-Studio" target="_blank" style="display:inline-block;font-size:12px;color:var(--blue);text-decoration:none;margin-bottom:12px;">🔑 GitHub 토큰 원클릭 발급 열기 ↗</a>
     <div class="btn-row">
       <button class="btn" id="closeSettingsBtn">취소</button>
       <button class="btn primary" id="saveSettingsBtn">저장</button>
@@ -313,6 +323,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY_GEM = "vibe2_gemini_key";
+    const KEY_GH = "vibe2_gh_token";
     const KEY_MEMOS = "vibe2_memos";
     const KEY_CODE = "vibe2_html_code";
 
@@ -332,6 +343,10 @@
       const hasKey = !!(localStorage.getItem(KEY_GEM) || "").trim();
       $("apiBadge").textContent = hasKey ? "Gemini 3.5 연결됨" : "⚙️ 키 입력 필요";
       $("apiBadge").className = hasKey ? "badge ok" : "badge";
+
+      const hasGh = !!(localStorage.getItem(KEY_GH) || "").trim();
+      $("ghBadge").textContent = hasGh ? "GitHub 연결됨" : "GitHub 토큰 미설정";
+      $("ghBadge").className = hasGh ? "badge ok" : "badge";
 
       if (currentHtml) {
         const lines = currentHtml.split("\n").length;
@@ -480,16 +495,110 @@
       showToast("여기에 수정할 점을 적어 두세요");
     });
 
+    async function deployToGitHub() {
+      if (!currentHtml) { showToast("먼저 코드를 만들거나 예시 앱을 불러오세요"); return; }
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      if (!token) {
+        $("settingsDialog").showModal();
+        showToast("⚙️에서 GitHub 토큰을 먼저 저장해 주세요");
+        return;
+      }
+      const rawRepo = ($("repoNameInput").value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+      if (!rawRepo) { showToast("저장소 이름을 영문 소문자로 입력해 주세요"); return; }
+
+      $("deployGhBtn").disabled = true;
+      $("deployGhBtn").textContent = "⏳ 배포 중...";
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+      try {
+        const meRes = await fetch("https://api.github.com/user", { headers });
+        if (!meRes.ok) throw new Error(`GitHub 인증 실패 (${meRes.status})`);
+        const me = await meRes.json();
+        const owner = me.login;
+
+        // 1. Check or create repo
+        const checkRepo = await fetch(`https://api.github.com/repos/${owner}/${rawRepo}`, { headers });
+        if (checkRepo.status === 404) {
+          const mkRes = await fetch("https://api.github.com/user/repos", {
+            method: "POST", headers,
+            body: JSON.stringify({ name: rawRepo, private: false, auto_init: false })
+          });
+          if (!mkRes.ok) throw new Error(`저장소 생성 실패 (${mkRes.status})`);
+        }
+
+        // 2. Get existing file sha if exists
+        let sha = undefined;
+        const fileRes = await fetch(`https://api.github.com/repos/${owner}/${rawRepo}/contents/index.html`, { headers });
+        if (fileRes.ok) {
+          const fj = await fileRes.json();
+          sha = fj.sha;
+        }
+
+        // 3. Put index.html (UTF-8 safe base64)
+        const b64 = btoa(unescape(encodeURIComponent(currentHtml)));
+        const putRes = await fetch(`https://api.github.com/repos/${owner}/${rawRepo}/contents/index.html`, {
+          method: "PUT", headers,
+          body: JSON.stringify({
+            message: "Deploy from Vibe Studio 2.0",
+            content: b64,
+            ...(sha ? { sha } : {})
+          })
+        });
+        if (!putRes.ok) throw new Error(`파일 업로드 실패 (${putRes.status})`);
+
+        // 4. Enable Pages (ignore if already enabled)
+        await fetch(`https://api.github.com/repos/${owner}/${rawRepo}/pages`, {
+          method: "POST", headers,
+          body: JSON.stringify({ source: { branch: "main", path: "/" } })
+        }).catch(() => {});
+
+        const liveUrl = `https://${owner}.github.io/${rawRepo}/`;
+        $("s4Num").classList.add("done");
+        $("deployResult").style.display = "block";
+        $("deployResult").innerHTML = `✅ 배포 완료! (약 30~60초 후 열림)<br><a href="${liveUrl}" target="_blank" style="color:var(--green);font-weight:700;">${liveUrl} ↗</a>`;
+        showToast("GitHub 직접 배포 완료!");
+      } catch (e) {
+        showToast(e.message || "배포 오류");
+      } finally {
+        $("deployGhBtn").disabled = false;
+        $("deployGhBtn").textContent = "🚀 GitHub 직접 배포";
+      }
+    }
+
+    $("deployGhBtn").addEventListener("click", deployToGitHub);
+    $("copyPickleDeployBtn").addEventListener("click", async () => {
+      if (!currentHtml) { showToast("먼저 코드를 만들거나 불러오세요"); return; }
+      const repo = ($("repoNameInput").value || "").trim() || $("projectSelect").value;
+      const txt = `[${repo} 배포 요청]\n아래 완성된 HTML 코드를 GitHub Pages에 배포해 줘:\n\n${currentHtml}`;
+      await navigator.clipboard.writeText(txt);
+      showToast("피클 배포용 코드 복사 완료!");
+    });
+    $("downloadHtmlBtn").addEventListener("click", () => {
+      if (!currentHtml) { showToast("먼저 코드를 만들거나 불러오세요"); return; }
+      const blob = new Blob([currentHtml], { type: "text/html;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "index.html";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast("index.html 파일 저장 시작");
+    });
+
     $("settingsBtn").addEventListener("click", () => {
       $("gemKeyInput").value = localStorage.getItem(KEY_GEM) || "";
+      $("ghTokenInput").value = localStorage.getItem(KEY_GH) || "";
       $("settingsDialog").showModal();
     });
     $("closeSettingsBtn").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettingsBtn").addEventListener("click", () => {
       localStorage.setItem(KEY_GEM, $("gemKeyInput").value.trim());
+      localStorage.setItem(KEY_GH, $("ghTokenInput").value.trim());
       $("settingsDialog").close();
       updateBadges();
-      showToast("API 키 저장됨");
+      showToast("설정 저장됨");
     });
     $("reloadBtn").addEventListener("click", () => {
       const u = new URL(location.href);
