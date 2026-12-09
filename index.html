@@ -610,6 +610,18 @@
       showToast("↩️ 직전 버전으로 되돌렸어요");
     }
 
+    function getCurrentAppTitle() {
+      const repo = ($("repoNameInput").value || "").trim();
+      if (repo) return repo;
+      if (currentHtml) {
+        const m = currentHtml.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (m && m[1].trim()) return m[1].trim().slice(0, 22);
+      }
+      const idea = ($("ideaInput").value || "").trim();
+      if (currentHtml && idea) return idea.slice(0, 18) + (idea.length > 18 ? "…" : "");
+      return "새 웹앱 (대기 중)";
+    }
+
     function updateStatus() {
       const hasGem = !!(localStorage.getItem(KEY_GEM) || "").trim();
       const hasOne = !!(localStorage.getItem(KEY_ONE) || "").trim();
@@ -620,19 +632,19 @@
       $("ghBadge").textContent = hasGh ? "GitHub 연결됨" : "토큰 미설정";
       $("ghBadge").className = hasGh ? "badge ok" : "badge";
 
-      const repoName = ($("repoNameInput").value || "").trim();
-      $("activeTargetLabel").textContent = repoName || "새 웹앱 만들기";
+      const label = getCurrentAppTitle();
+      $("activeTargetLabel").textContent = label;
       $("activeDot").className = isDirty ? "dot" : (currentHtml ? "dot" : "dot idle");
       $("activeDot").style.background = isDirty ? "var(--orange)" : "";
 
       if (currentHtml) {
         const lines = currentHtml.split("\n").length;
-        $("codeLinesLabel").textContent = isDirty ? `· ${lines}줄 (미배포 임시저장)` : `· ${lines}줄 준비됨`;
-        $("previewStatus").textContent = isDirty ? `${lines}줄 (임시저장)` : `${lines}줄 준비됨`;
+        $("codeLinesLabel").textContent = isDirty ? `· ${lines}줄 · 미배포` : `· ${lines}줄 · 불러옴`;
+        $("previewStatus").textContent = `${label} · ${lines}줄`;
         $("previewStatus").className = "badge ok";
       } else {
-        $("codeLinesLabel").textContent = "· 대기 중";
-        $("previewStatus").textContent = "대기 중";
+        $("codeLinesLabel").textContent = "";
+        $("previewStatus").textContent = "코드 없음";
         $("previewStatus").className = "badge";
       }
       $("undoBtn").disabled = !prevHtml;
@@ -641,6 +653,7 @@
       $("memoCount").textContent = `${memos.length}건`;
       $("tabMemoBadge").textContent = String(memos.length);
       $("tabMemoBadge").classList.toggle("show", memos.length > 0);
+      renderMyApps();
     }
 
     function renderMemos() {
@@ -853,8 +866,9 @@
       `).join("");
       const curRepo = ($("repoNameInput").value || "").trim();
       const editable = myApps.filter(a => a.repo !== "vibe-studio");
+      const newChipLabel = !curRepo && currentHtml ? `✨ ${getCurrentAppTitle().slice(0, 10)}` : "✨ 새 앱";
       $("fixAppChips").innerHTML = [
-        `<button type="button" class="chip ${!curRepo ? "on" : ""}" data-fix-repo="">✨ 현재 작업</button>`,
+        `<button type="button" class="chip ${!curRepo ? "on" : ""}" data-fix-repo="">${newChipLabel.replace(/</g, "&lt;")}</button>`,
         ...editable.map(a => `<button type="button" class="chip ${curRepo === a.repo ? "on" : ""}" data-fix-repo="${a.repo}">🌐 ${a.repo}</button>`)
       ].join("");
     }
