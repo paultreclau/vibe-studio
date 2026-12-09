@@ -215,10 +215,16 @@
         </div>
       </div>
       <div class="head-btns">
+        <button class="icon-btn" id="guideBtn" title="사용법 가이드">📖</button>
         <button class="icon-btn" id="reloadBtn" title="새로고침">🔄</button>
         <button class="icon-btn" id="settingsBtn" title="API 설정">⚙️</button>
       </div>
     </header>
+
+    <button type="button" id="guideBannerBtn" style="width:100%;text-align:left;background:rgba(10,132,255,0.12);border:1px solid rgba(10,132,255,0.3);color:var(--text);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-family:inherit;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+      <span>📖 처음 쓰시나요? <span style="color:var(--blue);">이것만 보고 따라하기 (3분 가이드)</span></span>
+      <span style="color:var(--blue);">열기 ›</span>
+    </button>
 
     <div class="proj-bar">
       <select id="projectSelect">
@@ -302,6 +308,51 @@
     </div>
     <iframe class="preview-frame" id="previewFrame" sandbox="allow-scripts allow-forms allow-modals"></iframe>
   </div>
+
+  <!-- Guide Dialog -->
+  <dialog id="guideDialog" style="max-height:84vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:16px;">📖 Vibe Studio 2.0 따라하기</h3>
+      <button id="closeGuideX" style="border:none;background:none;color:var(--sub);font-size:17px;cursor:pointer;padding:2px 6px;">✕</button>
+    </div>
+
+    <div style="display:grid;gap:10px;font-size:13px;line-height:1.55;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--blue);margin-bottom:4px;">0. 처음 딱 1번만 준비 (⚙️ 설정)</div>
+        <div>① <b>Google AI Studio 키</b>: <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue);">여기서 복사 ↗</a> 후 ⚙️ 첫 번째 칸에 저장 (또는 AI 라우터 설정 키 복사)</div>
+        <div style="margin-top:4px;">② <b>GitHub 토큰</b>: <a href="https://github.com/settings/tokens/new?scopes=repo&description=Vibe-Studio" target="_blank" style="color:var(--blue);">원클릭 발급 열기 ↗</a> → 맨 아래 초록색 <b>Generate token</b> → <code>ghp_...</code> 복사해 ⚙️ 두 번째 칸에 저장</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--green);margin-bottom:4px;">1단계 · 아이디어 적고 코드 만들기</div>
+        <div>원하는 앱을 한국어로 편하게 적고 <b>✨ 코드 바로 만들기</b>를 누르세요. (피클 사용량 0)</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--green);margin-bottom:4px;">2단계 · 전체 화면으로 직접 눌러보기</div>
+        <div><b>📱 전체 화면 미리보기</b>를 누르면 아이폰 화면 꽉 차게 실제 앱이 실행됩니다. 직접 버튼을 눌러보며 확인하세요.</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--orange);margin-bottom:4px;">3단계 · 고칠 점 모아서 한 번에 고치기</div>
+        <div>미리보기 중 고칠 게 보이면 상단 <b>🛠️ 수정메모</b>를 눌러 1줄씩 적어 두세요. 다 모이면 <b>✨ Gemini로 코드 바로 고치기</b>를 눌러 한 번에 수정합니다.</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--purple);margin-bottom:4px;">4단계 · GitHub 직접 배포 & 홈 화면 추가</div>
+        <div>저장소 이름(예: <code>water-app</code>, 영문 소문자/하이픈만)을 적고 <b>🚀 GitHub 직접 배포</b>를 누르세요. 30~60초 뒤 뜨는 초록색 주소를 Safari에서 열어 <b>공유(↑) → 홈 화면에 추가</b>하면 끝!</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--sub);margin-bottom:4px;">💡 언제 피클에게 넘기나요?</div>
+        <div>드롭박스·메일·캘린더 연동이나 보안 점검, 혹은 코드가 길어져 Gemini가 꼬일 때만 <b>📋 피클 배포 복사</b> 또는 <b>📦 수정요청서 복사</b>를 눌러 피클 채팅에 붙여넣으세요.</div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn primary" id="closeGuideBtn">확인했어요</button>
+    </div>
+  </dialog>
 
   <!-- Settings Dialog -->
   <dialog id="settingsDialog">
@@ -586,6 +637,11 @@
       URL.revokeObjectURL(a.href);
       showToast("index.html 파일 저장 시작");
     });
+
+    $("guideBtn").addEventListener("click", () => $("guideDialog").showModal());
+    $("guideBannerBtn").addEventListener("click", () => $("guideDialog").showModal());
+    $("closeGuideX").addEventListener("click", () => $("guideDialog").close());
+    $("closeGuideBtn").addEventListener("click", () => $("guideDialog").close());
 
     $("settingsBtn").addEventListener("click", () => {
       $("gemKeyInput").value = localStorage.getItem(KEY_GEM) || "";
