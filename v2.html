@@ -293,11 +293,14 @@
         <button class="btn" id="openDeleteRepoBtn" style="color:var(--red);border-color:rgba(255,69,58,0.35);">🗑️ 저장소 삭제</button>
       </div>
       <div id="deployResult" style="display:none;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:10px;padding:9px 11px;margin-bottom:10px;"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:6px 0 8px;">
+        <span style="font-size:12.5px;font-weight:700;color:var(--sub);">내 웹앱 목록 (열기 · 불러와 수정)</span>
+        <button type="button" id="syncReposBtn" style="border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">🔄 목록 동기화</button>
+      </div>
+      <div class="app-links" id="myAppsList" style="grid-template-columns:1fr;margin-bottom:10px;"></div>
       <div class="app-links">
-        <a class="app-link" href="https://paultreclau.github.io/ai--router/" target="_blank"><span>🧭 AI 라우터</span><span>열기 ↗</span></a>
-        <a class="app-link" href="https://paultreclau.github.io/my-library/" target="_blank"><span>📚 my-library</span><span>열기 ↗</span></a>
-        <a class="app-link" href="https://paultreclau.github.io/croqui-studio/" target="_blank"><span>✏️ Croqui Studio</span><span>열기 ↗</span></a>
         <a class="app-link" href="https://lovable.dev/" target="_blank"><span>❤️ Lovable</span><span>열기 ↗</span></a>
+        <a class="app-link" href="https://github.com/paultreclau?tab=repositories" target="_blank"><span>🐙 GitHub 전체</span><span>열기 ↗</span></a>
       </div>
     </section>
   </div>
@@ -344,6 +347,13 @@
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
         <div style="font-weight:800;color:var(--purple);margin-bottom:4px;">4단계 · GitHub 직접 배포 & 홈 화면 추가</div>
         <div>저장소 이름은 1단계에서 자동으로 채워집니다(비어 있어도 자동 생성). 그대로 <b>🚀 GitHub 직접 배포</b>를 누르면 30~60초 뒤 초록색 주소가 뜹니다. Safari에서 열어 <b>공유(↑) → 홈 화면에 추가</b>하면 끝!</div>
+      </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <div style="font-weight:800;color:var(--blue);margin-bottom:4px;">5. 기존 앱 · 방금 만든 앱 수정하기</div>
+        <div>① 4단계 <b>내 웹앱 목록</b>에서 고칠 앱의 <b>불러와 수정</b> 버튼을 누르세요. (안 보이면 <b>🔄 목록 동기화</b> 클릭)</div>
+        <div style="margin-top:4px;">② 2단계 미리보기 & 3단계 <b>🛠️ 수정 메모장</b>에 고칠 점을 적은 뒤 <b>✨ Gemini로 코드 바로 고치기</b> 실행!</div>
+        <div style="margin-top:4px;">③ 다시 4단계 <b>🚀 GitHub 직접 배포</b>를 누르면 같은 주소로 바로 덮어쓰기 됩니다. (큰 앱인 <code>my-library</code>처럼 코드가 아주 긴 앱은 피클에게 맡기는 편이 안전해요!)</div>
       </div>
 
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
@@ -398,10 +408,96 @@
     const KEY_GH = "vibe2_gh_token";
     const KEY_MEMOS = "vibe2_memos";
     const KEY_CODE = "vibe2_html_code";
+    const KEY_APPS = "vibe2_my_apps";
 
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let memos = [];
     try { memos = JSON.parse(localStorage.getItem(KEY_MEMOS) || "[]"); } catch {}
+    let myApps = [];
+    try {
+      myApps = JSON.parse(localStorage.getItem(KEY_APPS) || "[]");
+    } catch {}
+    if (!myApps.length) {
+      myApps = [
+        { repo: "ai--router", url: "https://paultreclau.github.io/ai--router/" },
+        { repo: "my-library", url: "https://paultreclau.github.io/my-library/" },
+        { repo: "croqui-studio", url: "https://paultreclau.github.io/croqui-studio/" }
+      ];
+      localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+    }
+
+    function saveMyApp(repo, url) {
+      myApps = [{ repo, url }, ...myApps.filter(a => a.repo !== repo)];
+      localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+      renderMyApps();
+    }
+
+    function renderMyApps() {
+      const box = $("myAppsList");
+      if (!box) return;
+      box.innerHTML = myApps.map(a => `
+        <div class="app-link" style="gap:8px;">
+          <a href="${a.url}" target="_blank" style="flex:1;min-width:0;color:var(--text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🌐 ${a.repo} ↗</a>
+          <button type="button" class="load-repo-btn" data-repo="${a.repo}" style="border:1px solid var(--border);background:var(--surface-2);color:var(--blue);border-radius:8px;padding:4px 9px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">불러와 수정</button>
+        </div>
+      `).join("");
+    }
+
+    async function syncReposFromGitHub(silent = false) {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      try {
+        const endpoint = token
+          ? "https://api.github.com/user/repos?sort=updated&per_page=25"
+          : "https://api.github.com/users/paultreclau/repos?sort=updated&per_page=25";
+        const res = await fetch(endpoint, { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const repos = await res.json();
+        const pagesRepos = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({
+          repo: r.name,
+          url: `https://${r.owner.login}.github.io/${r.name}/`
+        }));
+        if (pagesRepos.length) {
+          const merged = [...pagesRepos];
+          myApps.forEach(a => { if (!merged.some(m => m.repo === a.repo)) merged.push(a); });
+          myApps = merged;
+          localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+          renderMyApps();
+        }
+        if (!silent) showToast(`GitHub 웹앱 ${pagesRepos.length}개 동기화됨`);
+      } catch (e) {
+        if (!silent) showToast("목록 동기화 실패");
+      }
+    }
+
+    async function loadRepoForEdit(repo) {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      let owner = "paultreclau";
+      try {
+        if (token) {
+          const meRes = await fetch("https://api.github.com/user", { headers });
+          if (meRes.ok) owner = (await meRes.json()).login || owner;
+        }
+        showToast(`${repo} 불러오는 중...`);
+        const fRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers });
+        if (!fRes.ok) throw new Error(`HTTP ${fRes.status}`);
+        const fj = await fRes.json();
+        const rawB64 = (fj.content || "").replace(/\s+/g, "");
+        const decoded = decodeURIComponent(escape(atob(rawB64)));
+        currentHtml = decoded;
+        localStorage.setItem(KEY_CODE, currentHtml);
+        $("repoNameInput").value = repo;
+        $("s1Num").classList.add("done");
+        updateBadges();
+        showToast(`✅ ${repo} 불러옴! 미리보기·수정메모 바로 가능`);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      } catch (e) {
+        showToast(`불러오기 실패(${e.message})`);
+      }
+    }
 
     function showToast(msg) {
       const t = $("toast");
@@ -641,6 +737,7 @@
         }).catch(() => {});
 
         const liveUrl = `https://${owner}.github.io/${rawRepo}/`;
+        saveMyApp(rawRepo, liveUrl);
         $("s4Num").classList.add("done");
         $("deployResult").style.display = "block";
         $("deployResult").innerHTML = `✅ 배포 완료! (약 30~60초 후 열림)<br><a href="${liveUrl}" target="_blank" style="color:var(--green);font-weight:700;">${liveUrl} ↗</a>`;
@@ -723,6 +820,9 @@
           throw new Error(`삭제 실패 (HTTP ${delRes.status})`);
         }
         $("deleteRepoDialog").close();
+        myApps = myApps.filter(a => a.repo !== pendingDelRepo);
+        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        renderMyApps();
         $("repoNameInput").value = "";
         $("deployResult").style.display = "none";
         showToast(`🗑️ ${pendingDelRepo} 저장소 완전 삭제됨`);
@@ -759,8 +859,16 @@
       location.replace(u.toString());
     });
 
+    $("syncReposBtn").addEventListener("click", () => syncReposFromGitHub(false));
+    $("myAppsList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".load-repo-btn");
+      if (btn) loadRepoForEdit(btn.dataset.repo);
+    });
+
     renderMemos();
+    renderMyApps();
     updateBadges();
+    syncReposFromGitHub(true);
   </script>
 </body>
 </html>
