@@ -310,10 +310,12 @@
         </div>
         <div class="prompt-box">
           <textarea id="ideaInput" placeholder="예: 오늘 참은 커피(+4,500원)를 누르면 절약액이 커지는 OLED 다크 저금통 앱 만들어줘"></textarea>
+          <div id="imgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
           <div class="engine-row">
             <div class="engine-chips">
               <button type="button" class="chip on" data-eng="gemini">✦ Gemini 3.5</button>
               <button type="button" class="chip" data-eng="oneai">◎ One AI</button>
+              <label class="chip" style="cursor:pointer;">🖼️ 참고이미지<input type="file" id="refImgInput" accept="image/*" multiple style="display:none;" /></label>
             </div>
             <span style="font-size:11px;color:var(--muted);">자동 백업</span>
           </div>
@@ -323,9 +325,10 @@
           <button class="btn" id="undoBtn" disabled>↩️ 직전 버전으로 되돌리기</button>
         </div>
         <div class="btn-grid">
-          <button class="btn" id="copySpecBtn">📋 프롬프트 복사</button>
+          <button class="btn" id="importHtmlBtn">📥 외부 HTML 넣기</button>
           <button class="btn" id="loadSampleBtn">🧪 예시 앱 열기</button>
         </div>
+        <button class="btn" id="copySpecBtn" style="margin-top:8px;">📋 프롬프트 복사</button>
       </div>
     </section>
 
@@ -444,6 +447,17 @@
     </div>
   </dialog>
 
+  <!-- Import External HTML Dialog -->
+  <dialog id="importHtmlDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;">📥 외부 HTML 코드 불러오기</h3>
+    <p style="margin:0 0 10px;font-size:12.5px;color:var(--sub);">제미나이·클로드·Lovable 등에서 받은 완성 HTML 코드를 붙여넣으면 바로 미리보기·수정·배포할 수 있어요.</p>
+    <textarea id="extHtmlInput" rows="7" placeholder="<!DOCTYPE html>..." style="font-size:13px;font-family:monospace;margin-bottom:10px;"></textarea>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="cancelImportBtn">취소</button>
+      <button class="btn primary" id="confirmImportBtn">불러오기</button>
+    </div>
+  </dialog>
+
   <!-- Settings Dialog -->
   <dialog id="settingsDialog">
     <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API · GitHub 설정</h3>
@@ -472,6 +486,7 @@
     const KEY_APPS = "vibe2_my_apps";
 
     let preferredEngine = "gemini";
+    let refImages = []; // [{mimeType, dataUrl, base64}]
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let prevHtml = localStorage.getItem(KEY_PREV) || "";
     let memos = [];
@@ -591,17 +606,49 @@
     $("addMemoBtn").addEventListener("click", () => addMemo($("memoInput").value));
     $("memoInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addMemo($("memoInput").value); });
 
-    async function callAi(prompt) {
+    function renderRefImages() {
+      const row = $("imgPreviewRow");
+      if (!refImages.length) { row.style.display = "none"; row.innerHTML = ""; return; }
+      row.style.display = "flex";
+      row.innerHTML = refImages.map((img, i) => `
+        <div style="position:relative;width:54px;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--border);">
+          <img src="${img.dataUrl}" style="width:100%;height:100%;object-fit:cover;" />
+          <button type="button" data-img-del="${i}" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:99px;border:none;background:rgba(0,0,0,0.75);color:#fff;font-size:11px;cursor:pointer;padding:0;">✕</button>
+        </div>
+      `).join("");
+    }
+    $("imgPreviewRow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-img-del]");
+      if (!b) return;
+      refImages.splice(Number(b.dataset.imgDel), 1);
+      renderRefImages();
+    });
+    $("refImgInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      for (const f of files) {
+        const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+        const [meta, b64] = String(dataUrl).split(",");
+        const mimeType = (meta.match(/data:(.*?);/) || [])[1] || "image/jpeg";
+        refImages.push({ mimeType, dataUrl, base64: b64 });
+      }
+      refImages = refImages.slice(0, 3);
+      renderRefImages();
+      e.target.value = "";
+      showToast(`참고 이미지 ${refImages.length}장 첨부됨`);
+    });
+
+    async function callAi(prompt, images = []) {
       const gemKey = (localStorage.getItem(KEY_GEM) || "").trim();
       const oneKey = (localStorage.getItem(KEY_ONE) || "").trim();
-      const order = preferredEngine === "oneai" ? ["oneai", "gemini"] : ["gemini", "oneai"];
+      const order = images.length ? ["gemini"] : (preferredEngine === "oneai" ? ["oneai", "gemini"] : ["gemini", "oneai"]);
       let lastErr = null;
       for (const eng of order) {
         if (eng === "gemini" && gemKey) {
           try {
+            const parts = [{ text: prompt }, ...images.map(im => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }))];
             const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(gemKey)}`, {
               method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.25 } })
+              body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.25 } })
             });
             if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
             const data = await res.json();
@@ -633,7 +680,8 @@
       $("genCodeBtn").disabled = true;
       $("genCodeBtn").textContent = "⏳ 코드 생성 중...";
       try {
-        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, OLED 다크모드·애플 스타일·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 코드블록 없이 순수 HTML만 출력하라.\n\n요청: ${idea}`);
+        const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
+        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, OLED 다크모드·애플 스타일·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
         setCode(html, true);
         if (!$("repoNameInput").value.trim()) {
           try {
@@ -680,6 +728,19 @@
       const idea = $("ideaInput").value.trim() || "(아이디어 입력)";
       await navigator.clipboard.writeText(`[웹앱 제작 요청]\n목표: ${idea}\n조건: 아이폰 사파리 최적화, OLED 다크, 단일 index.html`);
       showToast("프롬프트 복사 완료");
+    });
+    $("importHtmlBtn").addEventListener("click", () => {
+      $("extHtmlInput").value = "";
+      $("importHtmlDialog").showModal();
+    });
+    $("cancelImportBtn").addEventListener("click", () => $("importHtmlDialog").close());
+    $("confirmImportBtn").addEventListener("click", () => {
+      const code = $("extHtmlInput").value.trim();
+      if (!code) { showToast("HTML 코드를 붙여넣어 주세요"); return; }
+      setCode(code, true);
+      $("importHtmlDialog").close();
+      showToast("✅ 외부 HTML 불러옴! 미리보기·수정 가능");
+      switchTab("fix");
     });
 
     $("copyFixesBtn").addEventListener("click", async () => {
