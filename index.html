@@ -296,10 +296,13 @@
       </div>
     </header>
 
-    <div class="active-pill">
-      <span class="dot idle" id="activeDot"></span>
-      <span id="activeTargetLabel">새 웹앱 만들기</span>
-      <span style="color:var(--muted);font-weight:500;" id="codeLinesLabel">· 대기 중</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">
+      <div class="active-pill" style="margin-bottom:0;flex:1;min-width:0;">
+        <span class="dot idle" id="activeDot"></span>
+        <span id="activeTargetLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">새 웹앱 만들기</span>
+        <span style="color:var(--muted);font-weight:500;flex-shrink:0;" id="codeLinesLabel">· 대기 중</span>
+      </div>
+      <button type="button" id="resetDraftBtn" style="border:1px solid var(--border);background:var(--card);color:var(--sub);border-radius:999px;padding:6px 11px;font-size:11.5px;font-weight:600;cursor:pointer;flex-shrink:0;">새 작업</button>
     </div>
 
     <!-- TAB 1: 만들기 -->
@@ -484,11 +487,15 @@
     const KEY_CODE = "vibe2_html_code";
     const KEY_PREV = "vibe2_prev_code";
     const KEY_APPS = "vibe2_my_apps";
+    const KEY_REPO = "vibe2_repo_name";
+    const KEY_IDEA = "vibe2_idea_draft";
+    const KEY_DIRTY = "vibe2_dirty";
 
     let preferredEngine = "gemini";
     let refImages = []; // [{mimeType, dataUrl, base64}]
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let prevHtml = localStorage.getItem(KEY_PREV) || "";
+    let isDirty = localStorage.getItem(KEY_DIRTY) === "1";
     let memos = [];
     try { memos = JSON.parse(localStorage.getItem(KEY_MEMOS) || "[]"); } catch {}
     let myApps = [];
@@ -515,13 +522,15 @@
     }
     document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
-    function setCode(nextHtml, saveUndo = true) {
+    function setCode(nextHtml, saveUndo = true, markDirty = true) {
       if (saveUndo && currentHtml) {
         prevHtml = currentHtml;
         localStorage.setItem(KEY_PREV, prevHtml);
       }
       currentHtml = nextHtml;
       localStorage.setItem(KEY_CODE, currentHtml);
+      isDirty = markDirty;
+      localStorage.setItem(KEY_DIRTY, markDirty ? "1" : "0");
       updateStatus();
     }
 
@@ -548,12 +557,13 @@
 
       const repoName = ($("repoNameInput").value || "").trim();
       $("activeTargetLabel").textContent = repoName || "새 웹앱 만들기";
-      $("activeDot").className = currentHtml ? "dot" : "dot idle";
+      $("activeDot").className = isDirty ? "dot" : (currentHtml ? "dot" : "dot idle");
+      $("activeDot").style.background = isDirty ? "var(--orange)" : "";
 
       if (currentHtml) {
         const lines = currentHtml.split("\n").length;
-        $("codeLinesLabel").textContent = `· ${lines}줄 준비됨`;
-        $("previewStatus").textContent = `${lines}줄 준비됨`;
+        $("codeLinesLabel").textContent = isDirty ? `· ${lines}줄 (미배포 임시저장)` : `· ${lines}줄 준비됨`;
+        $("previewStatus").textContent = isDirty ? `${lines}줄 (임시저장)` : `${lines}줄 준비됨`;
         $("previewStatus").className = "badge ok";
       } else {
         $("codeLinesLabel").textContent = "· 대기 중";
@@ -680,7 +690,10 @@
           try {
             const slugRaw = await callAi(`다음 앱 아이디어를 2~3단어 영문 소문자+하이픈(-) GitHub 저장소 이름으로만 1줄 출력하라:\n${idea}`);
             const slug = slugRaw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
-            if (slug) $("repoNameInput").value = slug;
+            if (slug) {
+              $("repoNameInput").value = slug;
+              localStorage.setItem(KEY_REPO, slug);
+            }
           } catch {}
         }
         updateStatus();
@@ -824,7 +837,8 @@
         const fj = await (await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers })).json();
         const decoded = decodeURIComponent(escape(atob((fj.content || "").replace(/\s+/g, ""))));
         $("repoNameInput").value = repo;
-        setCode(decoded, true);
+        localStorage.setItem(KEY_REPO, repo);
+        setCode(decoded, true, false);
         showToast(`✅ ${repo} 불러옴!`);
         switchTab("fix");
       } catch { showToast("불러오기 실패"); }
@@ -860,6 +874,9 @@
         if (!put.ok) throw new Error(`HTTP ${put.status}`);
         await fetch(`https://api.github.com/repos/${owner}/${repo}/pages`, { method: "POST", headers, body: JSON.stringify({ source: { branch: "main", path: "/" } }) }).catch(() => {});
         const url = `https://${owner}.github.io/${repo}/`;
+        isDirty = false;
+        localStorage.setItem(KEY_DIRTY, "0");
+        localStorage.setItem(KEY_REPO, repo);
         myApps = [{ repo, url }, ...myApps.filter(a => a.repo !== repo)];
         localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
         renderMyApps();
@@ -919,7 +936,21 @@
       } catch (e) { $("delErrBox").textContent = e.message; $("delErrBox").style.display = "block"; }
     });
 
-    $("repoNameInput").addEventListener("input", updateStatus);
+    $("repoNameInput").addEventListener("input", () => {
+      localStorage.setItem(KEY_REPO, $("repoNameInput").value);
+      updateStatus();
+    });
+    $("resetDraftBtn").addEventListener("click", () => {
+      currentHtml = ""; prevHtml = ""; isDirty = false; memos = [];
+      localStorage.removeItem(KEY_CODE); localStorage.removeItem(KEY_PREV);
+      localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
+      localStorage.removeItem(KEY_IDEA); localStorage.removeItem(KEY_MEMOS);
+      $("repoNameInput").value = "";
+      setRandomIdea(false);
+      renderMemos();
+      updateStatus();
+      showToast("🧹 새 작업으로 초기화했어요");
+    });
     $("guideBtn").addEventListener("click", () => $("guideDialog").showModal());
     $("closeGuideX").addEventListener("click", () => $("guideDialog").close());
     $("closeGuideBtn").addEventListener("click", () => $("guideDialog").close());
@@ -993,10 +1024,12 @@
     }
 
     $("ideaInput").addEventListener("input", () => {
+      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
       $("clearIdeaBtn").style.display = $("ideaInput").value.trim() ? "grid" : "none";
     });
     $("clearIdeaBtn").addEventListener("click", () => {
       $("ideaInput").value = "";
+      localStorage.removeItem(KEY_IDEA);
       $("clearIdeaBtn").style.display = "none";
       $("ideaInput").focus();
     });
@@ -1004,6 +1037,7 @@
       ideaStep++;
       if (aiIdeaQueue.length > 0) {
         $("ideaInput").value = aiIdeaQueue.shift();
+        localStorage.setItem(KEY_IDEA, $("ideaInput").value);
         $("clearIdeaBtn").style.display = "grid";
         return;
       }
@@ -1012,15 +1046,25 @@
         await fetchMoreAiIdeas();
         if (aiIdeaQueue.length > 0) {
           $("ideaInput").value = aiIdeaQueue.shift();
+          localStorage.setItem(KEY_IDEA, $("ideaInput").value);
           $("clearIdeaBtn").style.display = "grid";
           showToast("✨ 새 AI 아이디어 생성됨");
           return;
         }
       }
       setRandomIdea(true);
+      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
     });
 
-    setRandomIdea(false);
+    const savedRepo = localStorage.getItem(KEY_REPO) || "";
+    if (savedRepo) $("repoNameInput").value = savedRepo;
+    const savedIdea = localStorage.getItem(KEY_IDEA) || "";
+    if (savedIdea.trim()) {
+      $("ideaInput").value = savedIdea;
+      $("clearIdeaBtn").style.display = "grid";
+    } else {
+      setRandomIdea(false);
+    }
     renderMemos();
     renderMyApps();
     updateStatus();
