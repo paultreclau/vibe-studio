@@ -765,7 +765,9 @@
       $("myAppsList").innerHTML = myApps.map(a => `
         <div class="app-row">
           <a href="${a.url}" target="_blank">🌐 ${a.repo} ↗</a>
-          <button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>
+          ${a.repo === "vibe-studio"
+            ? `<span style="font-size:11px;font-weight:700;color:var(--green);padding:4px 8px;">현재 앱</span>`
+            : `<button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>`}
         </div>
       `).join("");
     }
@@ -786,7 +788,10 @@
         const lim = Number(res.headers.get("X-RateLimit-Limit") || 0);
         const apiPct = lim ? ` · 1시간 리셋 ${Math.round((rem / lim) * 100)}% 남음` : "";
         $("ghUsageText").innerHTML = `누적 용량 <b>${pctTxt}</b>${apiPct}`;
-        const pages = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({ repo: r.name, url: `https://${r.owner.login}.github.io/${r.name}/` }));
+        const pages = repos.filter(r => r.has_pages).map(r => ({
+          repo: r.name,
+          url: r.name === "vibe-studio" ? `https://${r.owner.login}.github.io/${r.name}/pro.html` : `https://${r.owner.login}.github.io/${r.name}/`
+        }));
         if (pages.length) {
           const merged = [...pages];
           myApps.forEach(a => { if (!merged.some(m => m.repo === a.repo)) merged.push(a); });
