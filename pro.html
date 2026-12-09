@@ -792,8 +792,8 @@
         const pctTxt = pct < 0.1 ? "0.1% 미만" : `${pct.toFixed(1)}%`;
         const rem = Number(res.headers.get("X-RateLimit-Remaining") || 0);
         const lim = Number(res.headers.get("X-RateLimit-Limit") || 0);
-        const apiPct = lim ? ` · 시간당 한도 ${Math.round((rem / lim) * 100)}% 남음` : "";
-        $("ghUsageText").innerHTML = `앱 <b>${repos.length}개</b> (개수 무제한) · 용량 <b>${pctTxt}</b> 사용 <span style="color:var(--green);">(여유)</span>${apiPct}`;
+        const apiPct = lim ? ` · 1시간 리셋 ${Math.round((rem / lim) * 100)}% 남음` : "";
+        $("ghUsageText").innerHTML = `앱 <b>${repos.length}개</b>(무제한) · 누적 <b>${pctTxt}</b>${apiPct}`;
         const pages = repos.filter(r => r.has_pages && r.name !== "vibe-studio").map(r => ({ repo: r.name, url: `https://${r.owner.login}.github.io/${r.name}/` }));
         if (pages.length) {
           const merged = [...pages];
