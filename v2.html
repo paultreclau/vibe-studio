@@ -288,6 +288,7 @@
         <button class="btn primary" id="deployGhBtn">🚀 GitHub 직접 배포</button>
         <button class="btn" id="copyPickleDeployBtn">📋 피클 배포 복사</button>
         <button class="btn" id="downloadHtmlBtn">⬇️ HTML 저장</button>
+        <button class="btn" id="openDeleteRepoBtn" style="color:var(--red);border-color:rgba(255,69,58,0.35);">🗑️ 저장소 삭제</button>
       </div>
       <div id="deployResult" style="display:none;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:10px;padding:9px 11px;margin-bottom:10px;"></div>
       <div class="app-links">
@@ -354,6 +355,24 @@
     </div>
   </dialog>
 
+  <!-- Delete Repo 2-Step Confirm Dialog -->
+  <dialog id="deleteRepoDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;color:var(--red);">⚠️ GitHub 저장소 영구 삭제</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--sub);line-height:1.5;">
+      삭제할 저장소: <b id="delTargetName" style="color:var(--text);"></b><br>
+      삭제하면 코드와 Pages 주소가 즉시 사라지며 복구할 수 없습니다.
+    </p>
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:6px;">
+      2차 확인: 아래에 저장소 이름을 그대로 입력하세요
+    </label>
+    <input type="text" id="delConfirmInput" placeholder="저장소 이름 입력" style="margin-bottom:10px;" />
+    <div id="delErrBox" style="display:none;font-size:12px;color:var(--red);margin-bottom:10px;line-height:1.45;"></div>
+    <div class="btn-row">
+      <button class="btn" id="cancelDelRepoBtn">취소</button>
+      <button class="btn" id="confirmDelRepoBtn" disabled style="background:var(--red);border-color:var(--red);color:#fff;">완전 삭제</button>
+    </div>
+  </dialog>
+
   <!-- Settings Dialog -->
   <dialog id="settingsDialog">
     <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API · GitHub 설정 (로컬 저장)</h3>
@@ -362,7 +381,7 @@
     <input type="password" id="gemKeyInput" placeholder="AIza..." style="margin-bottom:12px;" />
     <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">GitHub Token (피클 없이 직접 생성·배포용)</label>
     <input type="password" id="ghTokenInput" placeholder="ghp_... 또는 github_pat_..." style="margin-bottom:6px;" />
-    <a href="https://github.com/settings/tokens/new?scopes=repo&description=Vibe-Studio" target="_blank" style="display:inline-block;font-size:12px;color:var(--blue);text-decoration:none;margin-bottom:12px;">🔑 GitHub 토큰 원클릭 발급 열기 ↗</a>
+    <a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=Vibe-Studio" target="_blank" style="display:inline-block;font-size:12px;color:var(--blue);text-decoration:none;margin-bottom:12px;">🔑 GitHub 토큰 원클릭 발급 열기 (배포+삭제 포함) ↗</a>
     <div class="btn-row">
       <button class="btn" id="closeSettingsBtn">취소</button>
       <button class="btn primary" id="saveSettingsBtn">저장</button>
@@ -649,6 +668,69 @@
       a.click();
       URL.revokeObjectURL(a.href);
       showToast("index.html 파일 저장 시작");
+    });
+
+    let pendingDelRepo = "";
+    $("openDeleteRepoBtn").addEventListener("click", () => {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      if (!token) {
+        $("settingsDialog").showModal();
+        showToast("⚙️에서 GitHub 토큰을 먼저 저장해 주세요");
+        return;
+      }
+      const rawRepo = ($("repoNameInput").value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+      if (!rawRepo) {
+        showToast("삭제할 저장소 이름을 4단계 칸에 먼저 입력해 주세요");
+        $("repoNameInput").focus();
+        return;
+      }
+      pendingDelRepo = rawRepo;
+      $("delTargetName").textContent = rawRepo;
+      $("delConfirmInput").value = "";
+      $("confirmDelRepoBtn").disabled = true;
+      $("delErrBox").style.display = "none";
+      $("deleteRepoDialog").showModal();
+    });
+    $("delConfirmInput").addEventListener("input", () => {
+      $("confirmDelRepoBtn").disabled = $("delConfirmInput").value.trim() !== pendingDelRepo;
+    });
+    $("cancelDelRepoBtn").addEventListener("click", () => $("deleteRepoDialog").close());
+    $("confirmDelRepoBtn").addEventListener("click", async () => {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      $("confirmDelRepoBtn").disabled = true;
+      $("confirmDelRepoBtn").textContent = "삭제 중...";
+      $("delErrBox").style.display = "none";
+      const headers = {
+        "Authorization": `Bearer ${token}`,
+        "Accept": "application/vnd.github+json"
+      };
+      try {
+        const meRes = await fetch("https://api.github.com/user", { headers });
+        if (!meRes.ok) throw new Error(`GitHub 인증 실패 (${meRes.status})`);
+        const me = await meRes.json();
+        const delRes = await fetch(`https://api.github.com/repos/${me.login}/${pendingDelRepo}`, {
+          method: "DELETE",
+          headers
+        });
+        if (delRes.status === 403) {
+          $("delErrBox").innerHTML = `현재 토큰에 <b>delete_repo</b> 삭제 권한이 없습니다. <a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=Vibe-Studio" target="_blank" style="color:var(--blue);">새 토큰 발급(삭제권한 포함) ↗</a> 후 ⚙️에 저장해 주세요.`;
+          $("delErrBox").style.display = "block";
+          return;
+        }
+        if (!delRes.ok && delRes.status !== 204) {
+          throw new Error(`삭제 실패 (HTTP ${delRes.status})`);
+        }
+        $("deleteRepoDialog").close();
+        $("repoNameInput").value = "";
+        $("deployResult").style.display = "none";
+        showToast(`🗑️ ${pendingDelRepo} 저장소 완전 삭제됨`);
+      } catch (e) {
+        $("delErrBox").textContent = e.message || "삭제 오류";
+        $("delErrBox").style.display = "block";
+      } finally {
+        $("confirmDelRepoBtn").textContent = "완전 삭제";
+        $("confirmDelRepoBtn").disabled = $("delConfirmInput").value.trim() !== pendingDelRepo;
+      }
     });
 
     $("guideBtn").addEventListener("click", () => $("guideDialog").showModal());
