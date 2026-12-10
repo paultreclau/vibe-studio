@@ -755,6 +755,10 @@
       throw lastErr || new Error("AI 호출 실패");
     }
 
+    function isCompleteHtml(html) {
+      return /<\/body\s*>/i.test(html || "") && /<\/html\s*>/i.test(html || "");
+    }
+
     $("genCodeBtn").addEventListener("click", async () => {
       const idea = $("ideaInput").value.trim();
       if (!idea) { showToast("먼저 아이디어를 적어 주세요"); return; }
@@ -764,6 +768,11 @@
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
         const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 무채색 글래스 배경 위 이모지로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
+        if (!isCompleteHtml(html)) {
+          alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
+          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+          return;
+        }
         setCode(html, true);
         if (!$("repoNameInput").value.trim()) {
           try {
@@ -794,6 +803,11 @@
       try {
         const fixes = memos.map((m, i) => `${i + 1}. ${m}`).join("\n");
         const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지).\n\n[수정사항]\n${fixes}\n\n[기존 HTML]\n${currentHtml}`);
+        if (!isCompleteHtml(html)) {
+          alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
+          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+          return;
+        }
         setCode(html, true);
         memos = [];
         renderMemos();
