@@ -583,6 +583,15 @@
       renderDrafts();
     }
 
+    // 🛡️ 새 앱 만들기가 실패했을 때는 붙어 있던 기존 앱 선택을 그대로 되돌린다 (아무것도 바뀌지 않게)
+    function restoreRepoIfNewAppFailed(prevRepo) {
+      if (!prevRepo) return;
+      $("repoNameInput").value = prevRepo;
+      localStorage.setItem(KEY_REPO, prevRepo);
+      renderMyApps();
+      updateStatus();
+    }
+
     function renderDrafts() {
       $("draftCountBadge").textContent = `${drafts.length}건`;
       $("draftCountBadge").className = drafts.length ? "badge ok" : "badge";
@@ -835,11 +844,22 @@
       $("genCodeBtn").disabled = true;
       $("genCodeBtn").textContent = "⏳ 코드 생성 중...";
       saveCurrentToDrafts();
+      // 🛡️ '코드 바로 만들기'는 언제나 '✨ 새 앱' — 기존 앱이 붙어 있으면 작업을 백업하고 이름을 비워
+      //    새 앱이 기존 앱을 덮어쓰는 일이 생길 수 없게 한다 (기존 앱 수정은 🛠️ 수정 탭에서 직접 고를 때만)
+      const prevRepoBeforeNew = ($("repoNameInput").value || "").trim();
+      if (prevRepoBeforeNew) {
+        $("repoNameInput").value = "";
+        localStorage.setItem(KEY_REPO, "");
+        renderMyApps();
+        updateStatus();
+        showToast(`🆕 새 앱으로 시작 · '${prevRepoBeforeNew}' 수정은 🛠️ 수정 탭에서`);
+      }
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
         const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
         if (!isCompleteHtml(html)) {
           alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
+          restoreRepoIfNewAppFailed(prevRepoBeforeNew);
           showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
           return;
         }
@@ -858,6 +878,7 @@
         showToast("✅ 코드 생성 완료! 수정 탭에서 미리보기 하세요");
         switchTab("fix");
       } catch (e) {
+        restoreRepoIfNewAppFailed(prevRepoBeforeNew);
         showToast(e.message || "생성 실패");
       } finally {
         $("genCodeBtn").disabled = false;
@@ -1266,8 +1287,14 @@
       localStorage.setItem(KEY_IDEA, $("ideaInput").value);
     });
 
-    const savedRepo = localStorage.getItem(KEY_REPO) || "";
-    if (savedRepo) $("repoNameInput").value = savedRepo;
+    // 🛡️ 기본 시작은 언제나 '✨ 새 앱' — 저장하지 않은 작업(dirty)이 없으면 지난 세션의 저장소 이름을 붙이지 않는다
+    if (isDirty) {
+      const savedRepo = localStorage.getItem(KEY_REPO) || "";
+      if (savedRepo) $("repoNameInput").value = savedRepo;
+    } else {
+      $("repoNameInput").value = "";
+      localStorage.removeItem(KEY_REPO);
+    }
     const savedIdea = localStorage.getItem(KEY_IDEA) || "";
     if (savedIdea.trim()) {
       $("ideaInput").value = savedIdea;
