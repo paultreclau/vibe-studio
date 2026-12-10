@@ -277,7 +277,7 @@
       padding: 9px 16px; border-radius: 999px;
       font-size: 13px; font-weight: 600;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 1200;
-      white-space: nowrap;
+      white-space: normal; max-width: 88vw; text-align: center; line-height: 1.4;
     }
     .toast.show { opacity: 1; }
   </style>
@@ -543,7 +543,8 @@
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => t.classList.remove("show"), 2000);
+      // 긴 오류 안내는 읽을 시간을 조금 더 준다
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2000 + Math.min(2500, String(msg || "").length * 25));
     }
 
     function switchTab(name) {
@@ -718,41 +719,109 @@
       showToast(`참고 이미지 ${refImages.length}장 첨부됨`);
     });
 
+    const GEM_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
+    const AI_TIMEOUT_MS = 90000;
+
+    function stripCodeFence(txt) {
+      return String(txt || "").replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+    }
+    function aiErrText(e) { return String((e && e.message) || e || ""); }
+    function isTimeoutErr(e) { return /응답 시간 초과/.test(aiErrText(e)); }
+    function isNetworkError(e) {
+      const m = aiErrText(e);
+      return (e && e.name === "AbortError") || /load failed|failed to fetch|networkerror|network request failed|network connection was lost/i.test(m);
+    }
+
+    // 90초 안에 응답이 없으면 스스로 끊어 'Load failed'로 멈춰 있지 않게 한다
+    async function fetchWithTimeout(url, opts = {}, ms = AI_TIMEOUT_MS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, { ...opts, signal: ctrl.signal });
+      } catch (e) {
+        if (e && (e.name === "AbortError" || e.name === "TimeoutError")) throw new Error(`응답 시간 초과(${Math.round(ms / 1000)}초)`);
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // 실패한 응답 본문의 실제 사유(invalid key, quota exceeded 등)를 꺼낸다
+    async function apiError(res, label) {
+      let detail = "";
+      try {
+        const body = await res.json();
+        detail = (body && body.error && body.error.message) || (body && body.message) || "";
+      } catch {}
+      const e = new Error(`${label} HTTP ${res.status}${detail ? ` · ${detail}` : ""}`);
+      e.status = res.status;
+      return e;
+    }
+
+    // 3.5 Flash-Lite가 막히면(404/429/503) 다른 제미나이 모델로 이어서 시도한다
+    async function callGemini(gemKey, prompt, images) {
+      let lastGemErr = null;
+      for (const model of GEM_MODELS) {
+        try {
+          const parts = [{ text: prompt }, ...images.map(im => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }))];
+          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gemKey)}`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.25 } })
+          });
+          if (!res.ok) {
+            lastGemErr = await apiError(res, `Gemini ${model}`);
+            // 400/401/403은 키·요청 자체의 문제라 모델을 바꿔도 같다
+            if ([400, 401, 403].includes(res.status)) break;
+            continue;
+          }
+          const data = await res.json();
+          const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+          if (!txt.trim()) { lastGemErr = new Error(`Gemini ${model} · 빈 응답`); continue; }
+          return stripCodeFence(txt);
+        } catch (e) {
+          lastGemErr = e; // 시간 초과·네트워크 오류는 다음 모델로
+        }
+      }
+      throw lastGemErr || new Error("Gemini 호출 실패");
+    }
+
     async function callAi(prompt, images = []) {
       const gemKey = (localStorage.getItem(KEY_GEM) || "").trim();
       const oneKey = (localStorage.getItem(KEY_ONE) || "").trim();
       const order = images.length ? ["gemini"] : (preferredEngine === "oneai" ? ["oneai", "gemini"] : ["gemini", "oneai"]);
-      let lastErr = null;
+      let lastErr = null; // 제미나이 쪽 사유를 우선 보존한다
       for (const eng of order) {
         if (eng === "gemini" && gemKey) {
           try {
-            const parts = [{ text: prompt }, ...images.map(im => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }))];
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(gemKey)}`, {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.25 } })
-            });
-            if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-            const data = await res.json();
-            let txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-            return txt.replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
-          } catch (e) { lastErr = e; }
+            return await callGemini(gemKey, prompt, images);
+          } catch (e) { if (!lastErr) lastErr = e; }
         }
         if (eng === "oneai" && oneKey) {
           try {
-            const res = await fetch("https://api.oneaiapikey.com/v1/chat/completions", {
+            const res = await fetchWithTimeout("https://api.oneaiapikey.com/v1/chat/completions", {
               method: "POST",
               headers: { "Content-Type": "application/json", "Authorization": `Bearer ${oneKey}` },
               body: JSON.stringify({ model: "qwen3.8-27b-uncensored:free", temperature: 0.25, messages: [{ role: "user", content: prompt }] })
             });
-            if (!res.ok) throw new Error(`One AI HTTP ${res.status}`);
+            if (!res.ok) throw await apiError(res, "One AI");
             const data = await res.json();
-            let txt = data?.choices?.[0]?.message?.content || "";
-            return txt.replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
-          } catch (e) { lastErr = e; }
+            const txt = data?.choices?.[0]?.message?.content || "";
+            return stripCodeFence(txt);
+          } catch (e) {
+            // One AI는 CORS 허용 출처가 oneaiapikey.com뿐이라 브라우저 직접 호출이 막힌다.
+            // 사파리는 이것을 TypeError: Load failed로 던진다.
+            const err = (e instanceof TypeError || isNetworkError(e))
+              ? new Error("One AI는 브라우저(CORS) 제한으로 직접 호출이 안 돼요. Gemini 키를 사용해 주세요")
+              : e;
+            if (!lastErr) lastErr = err; // 제미나이 오류를 덮어쓰지 않는다
+          }
         }
       }
       if (!gemKey && !oneKey) { $("settingsDialog").showModal(); throw new Error("⚙️에서 API 키를 먼저 저장해 주세요"); }
-      throw lastErr || new Error("AI 호출 실패");
+      if (!lastErr) throw new Error(images.length && !gemKey ? "참고 이미지는 Gemini 키가 필요해요" : "AI 호출 실패");
+      if (isTimeoutErr(lastErr)) throw new Error("⏱️ 응답 시간 초과(90초) · 잠시 후 다시 눌러 주세요");
+      if (isNetworkError(lastErr)) throw new Error("네트워크/시간 초과(Load failed) · 잠시 후 다시 눌러 주세요");
+      throw lastErr;
     }
 
     function isCompleteHtml(html) {
