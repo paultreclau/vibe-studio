@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Vibe Studio" />
+  <meta name="theme-color" content="#05060a" />
+  <title>Vibe Studio Pro</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=5" />
+  <style>
+    :root {
+      --bg: #05060a;
+      --card: rgba(20, 22, 30, 0.86);
+      --surface: rgba(28, 31, 42, 0.9);
+      --surface-2: rgba(42, 46, 62, 0.75);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-hi: rgba(10, 132, 255, 0.45);
+      --text: #f5f5f7;
+      --sub: #a1a1aa;
+      --muted: #71717a;
+      --blue: #0a84ff;
+      --purple: #8b5cf6;
+      --green: #30d158;
+      --orange: #ff9f0a;
+      --red: #ff453a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    html, body {
+      margin: 0; padding: 0;
+      background: radial-gradient(circle at 50% -10%, #101b33 0%, #05060a 48%);
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      line-height: 1.5;
+      overflow-x: hidden;
+      min-height: 100vh;
+      -webkit-text-size-adjust: 100%;
+    }
+    .wrap {
+      max-width: 620px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 16px calc(108px + env(safe-area-inset-bottom));
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .brand h1 {
+      margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -0.03em;
+      background: linear-gradient(135deg, #fff 35%, #93c5fd 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand p { margin: 1px 0 0; font-size: 11.5px; color: var(--muted); }
+    .head-btns { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 36px; height: 36px; border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      backdrop-filter: blur(16px);
+      color: var(--text);
+      display: grid; place-items: center;
+      font-size: 15px; cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.95); opacity: 0.8; }
+
+    .active-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px;
+      font-size: 12.5px; font-weight: 600; color: var(--text);
+      margin-bottom: 14px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--green); }
+    .dot.idle { background: var(--blue); }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    .card-label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .badge {
+      font-size: 11px; font-weight: 700; letter-spacing: 0;
+      text-transform: none;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-2); color: var(--sub);
+    }
+    .badge.ok { background: rgba(48,209,88,0.16); color: var(--green); }
+
+    select, input[type="text"], input[type="password"], textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 13px;
+      font-family: inherit;
+      font-size: 16px;
+      outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--border-hi); }
+
+    .prompt-box {
+      background: rgba(14, 16, 24, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+    }
+    .prompt-box textarea {
+      border: none; background: transparent; padding: 0;
+      min-height: 92px; resize: none;
+    }
+    .engine-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-top: 10px; padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .engine-chips { display: flex; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--sub);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.on {
+      background: rgba(10,132,255,0.2);
+      border-color: var(--blue);
+      color: #fff;
+    }
+
+    .btn {
+      width: 100%; height: 44px; padding: 0 14px;
+      border-radius: 14px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text);
+      font-family: inherit; font-size: 14px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      cursor: pointer; text-decoration: none;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn:active { transform: scale(0.985); opacity: 0.85; }
+    .btn:disabled { opacity: 0.45; }
+    .btn.primary {
+      background: linear-gradient(135deg, #0a84ff, #2563eb);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 6px 20px rgba(10,132,255,0.3);
+    }
+    .btn.purple {
+      background: linear-gradient(135deg, #7c3aed, #6d28d9);
+      border-color: transparent; color: #fff;
+    }
+    .btn.green {
+      background: rgba(48,209,88,0.16);
+      border-color: rgba(48,209,88,0.35);
+      color: var(--green);
+    }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .stack { display: grid; gap: 8px; margin-top: 12px; }
+
+    .memo-list { display: grid; gap: 7px; margin-top: 10px; }
+    .memo-item {
+      display: flex; align-items: center; gap: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px;
+      font-size: 13.5px;
+    }
+    .memo-idx {
+      width: 20px; height: 20px; border-radius: 999px;
+      background: rgba(255,69,58,0.2); color: var(--red);
+      font-size: 11px; font-weight: 800;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .memo-txt { flex: 1; min-width: 0; word-break: break-word; }
+    .memo-del { border: none; background: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 2px 6px; }
+
+    .add-row { display: flex; gap: 8px; }
+    .add-row input { flex: 1; }
+    .add-row button { width: 72px; flex-shrink: 0; }
+
+    .app-row {
+      display: flex; align-items: center; gap: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 13px; padding: 10px 12px;
+    }
+    .app-row a {
+      flex: 1; min-width: 0; color: var(--text); text-decoration: none;
+      font-size: 13.5px; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .mini-btn {
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--blue); border-radius: 9px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .app-row .mini-btn { white-space: nowrap; flex-shrink: 0; }
+
+    /* Floating 3-Tab Glass Bar */
+    .tab-dock-wrap {
+      position: fixed; left: 0; right: 0;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      display: flex; justify-content: center;
+      pointer-events: none; z-index: 100;
+      padding: 0 16px;
+    }
+    .tab-dock {
+      pointer-events: auto;
+      width: min(100%, 420px);
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 4px; padding: 5px;
+      border-radius: 999px;
+      background: rgba(22, 24, 34, 0.88);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .tab-btn {
+      border: none; background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 9px 6px;
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; position: relative;
+    }
+    .tab-btn.active {
+      background: rgba(255,255,255,0.11);
+      color: #fff;
+    }
+    .tab-badge {
+      position: absolute; top: 5px; right: 18%;
+      background: var(--red); color: #fff;
+      font-size: 10px; font-weight: 800;
+      padding: 1px 5px; border-radius: 999px;
+      display: none;
+    }
+    .tab-badge.show { display: inline-block; }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Preview & Dialogs */
+    .preview-overlay {
+      position: fixed; inset: 0; z-index: 999; background: #000;
+      display: none; flex-direction: column;
+    }
+    .preview-overlay.open { display: flex; }
+    .preview-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      background: rgba(18,18,22,0.95); border-bottom: 1px solid var(--border);
+    }
+    .preview-bar .btn { width: auto; height: 34px; padding: 0 13px; border-radius: 999px; font-size: 13px; }
+    .preview-frame { flex: 1; width: 100%; border: none; background: #fff; }
+
+    dialog {
+      width: min(92vw, 440px);
+      background: #14161f; color: var(--text);
+      border: 1px solid var(--border); border-radius: 20px; padding: 18px;
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.72); backdrop-filter: blur(6px); }
+    .toast {
+      position: fixed; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      background: rgba(39,39,46,0.95); color: #fff;
+      border: 1px solid var(--border);
+      padding: 9px 16px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 1200;
+      white-space: normal; max-width: 88vw; text-align: center; line-height: 1.4;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>Vibe Studio</h1>
+        <p>Pro · 아이폰 원스톱 바이브코딩</p>
+      </div>
+      <div class="head-btns">
+        <button class="icon-btn" id="guideBtn" title="사용법">📖</button>
+        <button class="icon-btn" id="reloadBtn" title="새로고침">🔄</button>
+        <button class="icon-btn" id="settingsBtn" title="설정">⚙️</button>
+      </div>
+    </header>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;">
+      <div class="active-pill" style="margin-bottom:0;flex:1;min-width:0;">
+        <span class="dot idle" id="activeDot"></span>
+        <span id="activeTargetLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">새 웹앱 만들기</span>
+        <span style="color:var(--muted);font-weight:500;flex-shrink:0;" id="codeLinesLabel">· 대기 중</span>
+      </div>
+      <button type="button" id="resetDraftBtn" style="border:1px solid var(--border);background:var(--card);color:var(--sub);border-radius:999px;padding:6px 11px;font-size:11.5px;font-weight:600;cursor:pointer;flex-shrink:0;">새 작업</button>
+    </div>
+
+    <!-- TAB 1: 만들기 -->
+    <section class="tab-pane active" id="pane-create">
+      <div class="card">
+        <div class="card-label">
+          <span>FOCUSED PROMPT</span>
+          <span class="badge" id="apiBadge">키 확인 중</span>
+        </div>
+        <div class="prompt-box" style="position:relative;">
+          <button type="button" id="clearIdeaBtn" title="내용 지우기" style="position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--sub);font-size:12px;display:grid;place-items:center;cursor:pointer;">✕</button>
+          <textarea id="ideaInput" style="padding-right:30px;" placeholder="만들고 싶은 앱을 편하게 적어 보세요"></textarea>
+          <div id="imgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
+          <div class="engine-row">
+            <div class="engine-chips">
+              <label class="chip" style="cursor:pointer;">🖼️ 참고이미지 첨부<input type="file" id="refImgInput" accept="image/*" multiple style="display:none;" /></label>
+              <button type="button" class="chip" id="shuffleIdeaBtn">🎲 다른 예시</button>
+            </div>
+            <span style="font-size:11px;color:var(--muted);">자동 최적화</span>
+          </div>
+        </div>
+        <div class="stack">
+          <button class="btn primary" id="genCodeBtn">✦ 코드 바로 만들기</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px;">
+          <button class="btn" id="undoBtn" disabled style="font-size:12.5px;padding:0 6px;">↩️ 되돌리기</button>
+          <button class="btn" id="importHtmlBtn" style="font-size:12.5px;padding:0 6px;">📥 외부HTML</button>
+          <button class="btn" id="copySpecBtn" style="font-size:12.5px;padding:0 6px;">📋 복사</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 수정 · 미리보기 -->
+    <section class="tab-pane" id="pane-fix">
+      <div class="card">
+        <div class="card-label">
+          <span>TARGET APP · 1탭 바로 불러오기</span>
+          <button type="button" id="fixRefreshAppsBtn" style="border:none;background:none;color:var(--blue);font-size:11px;font-weight:700;cursor:pointer;padding:0;">🔄 목록</button>
+        </div>
+        <div id="fixAppChips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>LIVE PREVIEW</span>
+          <span class="badge" id="previewStatus">대기 중</span>
+        </div>
+        <button class="btn green" id="openPreviewBtn">📱 전체 화면 미리보기</button>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>FIX MEMO QUEUE</span>
+          <span class="badge" id="memoCount">0건</span>
+        </div>
+        <div class="add-row">
+          <input type="text" id="memoInput" placeholder="고칠 점 1줄 추가..." />
+          <button class="btn primary" id="addMemoBtn">추가</button>
+        </div>
+        <div class="memo-list" id="memoList"></div>
+        <div class="stack">
+          <button class="btn purple" id="applyFixAiBtn">✦ AI로 코드 바로 고치기</button>
+          <button class="btn" id="undoFixBtn" disabled>↩️ 수정 전 코드로 되돌리기</button>
+          <button class="btn" id="copyFixesBtn">📦 수정요청서 복사 (피클·Lovable)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <button type="button" id="toggleDraftsBtn" style="width:100%;border:none;background:none;padding:0;display:flex;align-items:center;justify-content:space-between;color:var(--text);cursor:pointer;">
+          <span style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--sub);">
+            <span style="font-size:16px;color:var(--text);">≡</span> 수정 중인 임시 작업
+          </span>
+          <span style="display:flex;align-items:center;gap:6px;">
+            <span class="badge" id="draftCountBadge">0건</span>
+            <span id="draftChevron" style="font-size:12px;color:var(--muted);">▾</span>
+          </span>
+        </button>
+        <div id="draftsPanel" style="display:none;margin-top:10px;border-top:1px solid var(--border);padding-top:10px;">
+          <div id="draftsList" style="display:grid;gap:7px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 배포 · 내 앱 -->
+    <section class="tab-pane" id="pane-deploy">
+      <div class="card">
+        <div class="card-label">
+          <span>GITHUB DEPLOY</span>
+          <span class="badge" id="ghBadge">토큰 미설정</span>
+        </div>
+        <input type="text" id="repoNameInput" placeholder="저장소 이름 (비워두면 자동 생성)" style="margin-bottom:10px;" />
+        <button class="btn primary" id="deployGhBtn">🚀 GitHub 직접 배포</button>
+        <div class="btn-grid">
+          <button class="btn" id="copyPickleDeployBtn">📋 피클 배포 복사</button>
+          <button class="btn" id="downloadHtmlBtn">⬇️ HTML 저장</button>
+        </div>
+        <button class="btn" id="openDeleteRepoBtn" style="margin-top:8px;color:var(--red);border-color:rgba(255,69,58,0.3);">🗑️ 저장소 삭제 (2중 확인)</button>
+        <div id="deployResult" style="display:none;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">
+          <span>MY APPS · GITHUB PAGES</span>
+          <button type="button" id="syncReposBtn" style="border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;cursor:pointer;">🔄 동기화</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--sub);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin-bottom:8px;">
+          <span id="ghUsageText">GitHub 사용량 확인 중...</span>
+          <a href="https://github.com/settings/billing" target="_blank" style="color:var(--blue);text-decoration:none;font-weight:600;">대역폭 ↗</a>
+        </div>
+        <div id="myAppsList" style="display:grid;gap:7px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating 3-Tab Dock -->
+  <div class="tab-dock-wrap">
+    <nav class="tab-dock">
+      <button type="button" class="tab-btn active" data-tab="create"><span>✦</span><span>만들기</span></button>
+      <button type="button" class="tab-btn" data-tab="fix"><span>🛠️</span><span>수정</span><span class="tab-badge" id="tabMemoBadge">0</span></button>
+      <button type="button" class="tab-btn" data-tab="deploy"><span>🚀</span><span>배포·내앱</span></button>
+    </nav>
+  </div>
+
+  <!-- Fullscreen Preview -->
+  <div class="preview-overlay" id="previewOverlay">
+    <div class="preview-bar">
+      <button class="btn" id="closePreviewBtn">✕ 닫기</button>
+      <span style="font-size:13px;font-weight:700;color:var(--sub);">전체 화면 미리보기</span>
+      <button class="btn primary" id="quickMemoBtn">🛠️ 수정메모</button>
+    </div>
+    <iframe class="preview-frame" id="previewFrame" sandbox="allow-scripts allow-forms allow-modals"></iframe>
+  </div>
+
+  <!-- Guide Dialog -->
+  <dialog id="guideDialog" style="max-height:84vh;overflow-y:auto;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;font-size:16px;">📖 Vibe Studio Pro 사용법</h3>
+      <button id="closeGuideX" style="border:none;background:none;color:var(--sub);font-size:17px;cursor:pointer;">✕</button>
+    </div>
+    <div style="display:grid;gap:9px;font-size:13px;line-height:1.55;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <b style="color:var(--blue);">0. 처음 1번 준비 (⚙️)</b><br>
+        • Google AI Studio 키(<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue);">복사 ↗</a>) + 선택 One AI 키<br>
+        • GitHub 토큰(<a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=Vibe-Studio" target="_blank" style="color:var(--blue);">발급 ↗</a>)
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <b style="color:var(--green);">1. 만들기 탭</b> — 원하는 앱 적고 <b>✦ 코드 바로 만들기</b> (화면 꼬이면 <b>↩️ 되돌리기</b>)
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <b style="color:var(--orange);">2. 수정 탭</b> — <b>📱 미리보기</b>로 눌러보고 <b>🛠️ 수정 메모</b> 모아서 <b>✦ AI로 코드 바로 고치기</b>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
+        <b style="color:var(--purple);">3. 배포·내앱 탭</b> — <b>🚀 GitHub 직접 배포</b> 한 번이면 주소 완성! 기존 앱은 목록에서 <b>불러와 수정</b>
+      </div>
+    </div>
+    <button class="btn primary" id="closeGuideBtn" style="margin-top:12px;">확인했어요</button>
+  </dialog>
+
+  <!-- Delete Confirm Dialog -->
+  <dialog id="deleteRepoDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;color:var(--red);">⚠️ GitHub 저장소 영구 삭제</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--sub);">삭제 대상: <b id="delTargetName" style="color:var(--text);"></b><br>삭제하면 복구할 수 없습니다.</p>
+    <input type="text" id="delConfirmInput" placeholder="저장소 이름을 똑같이 입력" style="margin-bottom:10px;" />
+    <div id="delErrBox" style="display:none;font-size:12px;color:var(--red);margin-bottom:10px;"></div>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="cancelDelRepoBtn">취소</button>
+      <button class="btn" id="confirmDelRepoBtn" disabled style="background:var(--red);border-color:transparent;color:#fff;">완전 삭제</button>
+    </div>
+  </dialog>
+
+  <!-- Rename Repository Dialog -->
+  <dialog id="renameRepoDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;">✏️ 저장소 이름 변경</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--sub);">현재 이름: <b id="renameOldName" style="color:var(--text);"></b><br>GitHub 주소와 내 앱 목록도 새 이름으로 바뀝니다.</p>
+    <input type="text" id="renameNewInput" placeholder="새 저장소 이름" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin-bottom:10px;" />
+    <div id="renameErrBox" style="display:none;font-size:12px;color:var(--red);margin-bottom:10px;"></div>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="cancelRenameRepoBtn">취소</button>
+      <button class="btn primary" id="confirmRenameRepoBtn">변경하기</button>
+    </div>
+  </dialog>
+
+  <!-- Import External HTML Dialog -->
+  <dialog id="importHtmlDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;">📥 외부 HTML 코드 불러오기</h3>
+    <p style="margin:0 0 10px;font-size:12.5px;color:var(--sub);">제미나이·클로드·Lovable 등에서 받은 완성 HTML 코드를 붙여넣으면 바로 미리보기·수정·배포할 수 있어요.</p>
+    <textarea id="extHtmlInput" rows="7" placeholder="<!DOCTYPE html>..." style="font-size:13px;font-family:monospace;margin-bottom:10px;"></textarea>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="cancelImportBtn">취소</button>
+      <button class="btn primary" id="confirmImportBtn">불러오기</button>
+    </div>
+  </dialog>
+
+  <!-- Settings Dialog -->
+  <dialog id="settingsDialog">
+    <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API · GitHub 설정</h3>
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Google AI Studio Key (gemini-3.5-flash-lite)</label>
+    <input type="password" id="gemKeyInput" placeholder="AIza..." style="margin-bottom:10px;" />
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">One AI Key (무료 100회 백업)</label>
+    <input type="password" id="oneKeyInput" placeholder="선택 입력" style="margin-bottom:10px;" />
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">GitHub Token (repo + delete_repo)</label>
+    <input type="password" id="ghTokenInput" placeholder="ghp_..." style="margin-bottom:10px;" />
+    <div class="btn-grid" style="margin-top:0;margin-bottom:10px;">
+      <button type="button" class="btn" id="exportCfgBtn" style="height:38px;font-size:12.5px;">📤 설정 전체 복사</button>
+      <button type="button" class="btn" id="importCfgBtn" style="height:38px;font-size:12.5px;">📥 한 번에 넣기</button>
+    </div>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="closeSettingsBtn">취소</button>
+      <button class="btn primary" id="saveSettingsBtn">저장</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- ===== TEMPORARY TEST HARNESS (removed right after verification) ===== -->
+  <script>
+    (function () {
+      const mem = Object.create(null);
+      const shim = {
+        getItem: k => (k in mem ? mem[k] : null),
+        setItem: (k, v) => { mem[k] = String(v); },
+        removeItem: k => { delete mem[k]; },
+        clear: () => { for (const k in mem) delete mem[k]; },
+        key: i => Object.keys(mem)[i] ?? null,
+        get length() { return Object.keys(mem).length; }
+      };
+      let shimmed = false;
+      try {
+        Object.defineProperty(window, "localStorage", { configurable: true, get: () => shim });
+        shimmed = window.localStorage === shim;
+      } catch (e) {}
+      window.__harness = { shimmed, calls: [], mem, errors: [] };
+      shim.setItem("vibe2_gh_token", "ghp_TESTTOKEN");
+      shim.setItem("vibe2_my_apps", JSON.stringify([
+        { repo: "vibe-studio", url: "https://paultreclau.github.io/vibe-studio/" },
+        { repo: "ai--router", url: "https://paultreclau.github.io/ai--router/" },
+        { repo: "my-library", url: "https://paultreclau.github.io/my-library/" }
+      ]));
+      window.addEventListener("error", e => window.__harness.errors.push(String(e.message)));
+      const json = (obj, status = 200) => new Response(JSON.stringify(obj), {
+        status, headers: { "Content-Type": "application/json" }
+      });
+      window.fetch = async function (url, opts = {}) {
+        const u = String(url);
+        const method = (opts.method || "GET").toUpperCase();
+        let body = null;
+        try { body = opts.body ? JSON.parse(opts.body) : null; } catch {}
+        const h = opts.headers || {};
+        window.__harness.calls.push({ url: u, method, body, auth: h.Authorization || h.authorization || "" });
+        if (u === "https://api.github.com/user") return json({ login: "paultreclau" });
+        if (/^https:\/\/api\.github\.com\/user\/repos/.test(u)) return json([
+          { name: "vibe-studio", size: 400, has_pages: true, owner: { login: "paultreclau" } },
+          { name: "ai--router", size: 200, has_pages: true, owner: { login: "paultreclau" } },
+          { name: "my-library", size: 300, has_pages: true, owner: { login: "paultreclau" } }
+        ]);
+        const m = u.match(/^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)$/);
+        if (m && method === "PATCH") {
+          const name = body && body.name;
+          if (name === "already-taken") return json({ message: "Validation Failed", errors: [{ resource: "Repository", field: "name", message: "has already been taken" }] }, 422);
+          return json({ id: 1, name, full_name: "paultreclau/" + name, html_url: "https://github.com/paultreclau/" + name }, 200);
+        }
+        if (m) return json({ name: m[2] });
+        return json({ message: "not mocked " + method + " " + u }, 500);
+      };
+      const panel = document.createElement("div");
+      panel.id = "harnessPanel";
+      panel.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:99999;background:#001b00;color:#7dff7d;font:10px/1.35 monospace;padding:4px 6px;max-height:34vh;overflow:auto;white-space:pre-wrap;";
+      const draw = () => {
+        const c = window.__harness.calls.filter(x => x.method === "PATCH" || x.method === "POST" || x.method === "DELETE" || /\/user$/.test(x.url));
+        const rows = window.__harness.calls.map(x => `${x.method} ${x.url}${x.body ? " " + JSON.stringify(x.body) : ""}`).join("\n");
+        panel.textContent = `HARNESS shim=${window.__harness.shimmed} errors=${window.__harness.errors.length}\n` + rows;
+        const list = document.getElementById("myAppsList");
+        const info = document.getElementById("renameInfo");
+        const rowsHtml = list ? list.innerText.replace(/\n+/g, " | ") : "";
+        const inputVal = document.getElementById("repoNameInput") ? document.getElementById("repoNameInput").value : "";
+        const pill = document.getElementById("activeTargetLabel") ? document.getElementById("activeTargetLabel").textContent : "";
+        const mem = window.__harness.mem;
+        info.textContent = `STATE repoInput=[${inputVal}] pill=[${pill}] KEY_REPO=[${mem.vibe2_repo_name || ""}] APPS_IN_STORAGE=${mem.vibe2_my_apps || ""} | LIST: ${rowsHtml}`;
+      };
+      document.addEventListener("DOMContentLoaded", () => {
+        const info = document.createElement("div");
+        info.id = "renameInfo";
+        info.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#101020;color:#9ad;font:10px/1.35 monospace;padding:4px 6px;max-height:22vh;overflow:auto;white-space:pre-wrap;";
+        document.body.appendChild(info);
+        document.body.appendChild(panel);
+        draw();
+        setInterval(draw, 400);
+      });
+    })();
+  </script>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const KEY_GEM = "vibe2_gemini_key";
+    const KEY_ONE = "vibe2_oneai_key";
+    const KEY_GH = "vibe2_gh_token";
+    const KEY_MEMOS = "vibe2_memos";
+    const KEY_CODE = "vibe2_html_code";
+    const KEY_PREV = "vibe2_prev_code";
+    const KEY_APPS = "vibe2_my_apps";
+    const KEY_REPO = "vibe2_repo_name";
+    const KEY_IDEA = "vibe2_idea_draft";
+    const KEY_DIRTY = "vibe2_dirty";
+    const KEY_DRAFTS = "vibe2_drafts";
+
+    let preferredEngine = "gemini";
+    let refImages = []; // [{mimeType, dataUrl, base64}]
+    let currentHtml = localStorage.getItem(KEY_CODE) || "";
+    let prevHtml = localStorage.getItem(KEY_PREV) || "";
+    let isDirty = localStorage.getItem(KEY_DIRTY) === "1";
+    let drafts = [];
+    try { drafts = JSON.parse(localStorage.getItem(KEY_DRAFTS) || "[]"); } catch {}
+    let memos = [];
+    try { memos = JSON.parse(localStorage.getItem(KEY_MEMOS) || "[]"); } catch {}
+    let myApps = [];
+    try { myApps = JSON.parse(localStorage.getItem(KEY_APPS) || "[]"); } catch {}
+    if (!myApps.length) {
+      myApps = [
+        { repo: "ai--router", url: "https://paultreclau.github.io/ai--router/" },
+        { repo: "my-library", url: "https://paultreclau.github.io/my-library/" },
+        { repo: "croqui-studio", url: "https://paultreclau.github.io/croqui-studio/" }
+      ];
+    }
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      // 긴 오류 안내는 읽을 시간을 조금 더 준다
+      showToast._t = setTimeout(() => t.classList.remove("show"), 2000 + Math.min(2500, String(msg || "").length * 25));
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.toggle("active", p.id === `pane-${name}`));
+    }
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+
+    function setCode(nextHtml, saveUndo = true, markDirty = true) {
+      if (saveUndo && currentHtml) {
+        prevHtml = currentHtml;
+        localStorage.setItem(KEY_PREV, prevHtml);
+      }
+      currentHtml = nextHtml;
+      localStorage.setItem(KEY_CODE, currentHtml);
+      isDirty = markDirty;
+      localStorage.setItem(KEY_DIRTY, markDirty ? "1" : "0");
+      updateStatus();
+    }
+
+    function saveCurrentToDrafts() {
+      if (!isDirty || !currentHtml) return;
+      const title = ($("repoNameInput").value || "").trim() || ($("ideaInput").value || "").trim().slice(0, 18) || "임시 웹앱";
+      const entry = {
+        id: String(Date.now()),
+        title,
+        repo: ($("repoNameInput").value || "").trim(),
+        idea: ($("ideaInput").value || "").trim(),
+        html: currentHtml,
+        memos: [...memos],
+        lines: currentHtml.split("\n").length,
+        time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+      };
+      drafts = [entry, ...drafts.filter(d => d.html !== currentHtml)].slice(0, 15);
+      localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+      renderDrafts();
+    }
+
+    // 🛡️ 새 앱 만들기가 실패했을 때는 붙어 있던 기존 앱 선택을 그대로 되돌린다 (아무것도 바뀌지 않게)
+    function restoreRepoIfNewAppFailed(prevRepo) {
+      if (!prevRepo) return;
+      $("repoNameInput").value = prevRepo;
+      localStorage.setItem(KEY_REPO, prevRepo);
+      renderMyApps();
+      updateStatus();
+    }
+
+    function renderDrafts() {
+      $("draftCountBadge").textContent = `${drafts.length}건`;
+      $("draftCountBadge").className = drafts.length ? "badge ok" : "badge";
+      $("draftsList").innerHTML = drafts.length
+        ? drafts.map((d, i) => `
+            <div class="app-row">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(d.title || "임시 웹앱").replace(/</g, "&lt;")}</div>
+                <div style="font-size:11px;color:var(--muted);">${d.lines || 0}줄 · ${d.time || ""} · 메모 ${(d.memos || []).length}건</div>
+              </div>
+              <button type="button" class="mini-btn" data-draft-load="${i}">이어하기</button>
+              <button type="button" class="memo-del" data-draft-del="${i}" title="삭제">✕</button>
+            </div>
+          `).join("")
+        : `<div style="font-size:12px;color:var(--muted);">보관된 미배포 작업이 없어요.</div>`;
+    }
+
+    function undoCode() {
+      if (!prevHtml) return;
+      const tmp = currentHtml;
+      currentHtml = prevHtml;
+      prevHtml = tmp;
+      localStorage.setItem(KEY_CODE, currentHtml);
+      localStorage.setItem(KEY_PREV, prevHtml);
+      updateStatus();
+      showToast("↩️ 직전 버전으로 되돌렸어요");
+    }
+
+    function getCurrentAppTitle() {
+      const repo = ($("repoNameInput").value || "").trim();
+      if (repo) return repo;
+      if (currentHtml) {
+        const m = currentHtml.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (m && m[1].trim()) return m[1].trim().slice(0, 22);
+      }
+      const idea = ($("ideaInput").value || "").trim();
+      if (currentHtml && idea) return idea.slice(0, 18) + (idea.length > 18 ? "…" : "");
+      return "새 웹앱 (대기 중)";
+    }
+
+    function updateStatus() {
+      const hasGem = !!(localStorage.getItem(KEY_GEM) || "").trim();
+      const hasOne = !!(localStorage.getItem(KEY_ONE) || "").trim();
+      $("apiBadge").textContent = (hasGem || hasOne) ? (hasGem ? "Gemini 3.5 연결됨" : "One AI 연결됨") : "⚙️ 키 입력 필요";
+      $("apiBadge").className = (hasGem || hasOne) ? "badge ok" : "badge";
+
+      const hasGh = !!(localStorage.getItem(KEY_GH) || "").trim();
+      $("ghBadge").textContent = hasGh ? "GitHub 연결됨" : "토큰 미설정";
+      $("ghBadge").className = hasGh ? "badge ok" : "badge";
+
+      const label = getCurrentAppTitle();
+      $("activeTargetLabel").textContent = label;
+      $("activeDot").className = isDirty ? "dot" : (currentHtml ? "dot" : "dot idle");
+      $("activeDot").style.background = isDirty ? "var(--orange)" : "";
+
+      if (currentHtml) {
+        const lines = currentHtml.split("\n").length;
+        $("codeLinesLabel").textContent = isDirty ? `· ${lines}줄 · 미배포` : `· ${lines}줄 · 불러옴`;
+        $("previewStatus").textContent = `${label} · ${lines}줄`;
+        $("previewStatus").className = "badge ok";
+      } else {
+        $("codeLinesLabel").textContent = "";
+        $("previewStatus").textContent = "코드 없음";
+        $("previewStatus").className = "badge";
+      }
+      $("undoBtn").disabled = !prevHtml;
+      $("undoFixBtn").disabled = !prevHtml;
+
+      $("memoCount").textContent = `${memos.length}건`;
+      $("tabMemoBadge").textContent = String(memos.length);
+      $("tabMemoBadge").classList.toggle("show", memos.length > 0);
+      renderMyApps();
+    }
+
+    function renderMemos() {
+      const list = $("memoList");
+      list.innerHTML = memos.length
+        ? memos.map((m, i) => `
+            <div class="memo-item">
+              <span class="memo-idx">${i + 1}</span>
+              <span class="memo-txt">${m.replace(/</g, "&lt;")}</span>
+              <button class="memo-del" data-idx="${i}">✕</button>
+            </div>
+          `).join("")
+        : `<div style="font-size:12.5px;color:var(--muted);padding:4px 2px;">아직 쌓인 수정 메모가 없어요.</div>`;
+      localStorage.setItem(KEY_MEMOS, JSON.stringify(memos));
+      updateStatus();
+    }
+    $("memoList").addEventListener("click", (e) => {
+      const b = e.target.closest(".memo-del");
+      if (!b) return;
+      memos.splice(Number(b.dataset.idx), 1);
+      renderMemos();
+    });
+    function addMemo(v) {
+      const t = (v || "").trim();
+      if (!t) return;
+      memos.push(t);
+      $("memoInput").value = "";
+      renderMemos();
+      showToast("수정 메모 추가됨");
+    }
+    $("addMemoBtn").addEventListener("click", () => addMemo($("memoInput").value));
+    $("memoInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addMemo($("memoInput").value); });
+
+    function renderRefImages() {
+      const row = $("imgPreviewRow");
+      if (!refImages.length) { row.style.display = "none"; row.innerHTML = ""; return; }
+      row.style.display = "flex";
+      row.innerHTML = refImages.map((img, i) => `
+        <div style="position:relative;width:54px;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--border);">
+          <img src="${img.dataUrl}" style="width:100%;height:100%;object-fit:cover;" />
+          <button type="button" data-img-del="${i}" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:99px;border:none;background:rgba(0,0,0,0.75);color:#fff;font-size:11px;cursor:pointer;padding:0;">✕</button>
+        </div>
+      `).join("");
+    }
+    $("imgPreviewRow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-img-del]");
+      if (!b) return;
+      refImages.splice(Number(b.dataset.imgDel), 1);
+      renderRefImages();
+    });
+    $("refImgInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      for (const f of files) {
+        const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+        const [meta, b64] = String(dataUrl).split(",");
+        const mimeType = (meta.match(/data:(.*?);/) || [])[1] || "image/jpeg";
+        refImages.push({ mimeType, dataUrl, base64: b64 });
+      }
+      refImages = refImages.slice(0, 3);
+      renderRefImages();
+      e.target.value = "";
+      showToast(`참고 이미지 ${refImages.length}장 첨부됨`);
+    });
+
+    const GEM_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
+    const AI_TIMEOUT_MS = 90000;
+
+    function stripCodeFence(txt) {
+      return String(txt || "").replace(/^```html\s*/i, "").replace(/^```\s*/i, "").replace(/```\s*$/i, "").trim();
+    }
+    function aiErrText(e) { return String((e && e.message) || e || ""); }
+    function isTimeoutErr(e) { return /응답 시간 초과/.test(aiErrText(e)); }
+    function isNetworkError(e) {
+      const m = aiErrText(e);
+      return (e && e.name === "AbortError") || /load failed|failed to fetch|networkerror|network request failed|network connection was lost/i.test(m);
+    }
+
+    // 90초 안에 응답이 없으면 스스로 끊어 'Load failed'로 멈춰 있지 않게 한다
+    async function fetchWithTimeout(url, opts = {}, ms = AI_TIMEOUT_MS) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        return await fetch(url, { ...opts, signal: ctrl.signal });
+      } catch (e) {
+        if (e && (e.name === "AbortError" || e.name === "TimeoutError")) throw new Error(`응답 시간 초과(${Math.round(ms / 1000)}초)`);
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // 실패한 응답 본문의 실제 사유(invalid key, quota exceeded 등)를 꺼낸다
+    async function apiError(res, label) {
+      let detail = "";
+      try {
+        const body = await res.json();
+        detail = (body && body.error && body.error.message) || (body && body.message) || "";
+      } catch {}
+      const e = new Error(`${label} HTTP ${res.status}${detail ? ` · ${detail}` : ""}`);
+      e.status = res.status;
+      return e;
+    }
+
+    // 3.5 Flash-Lite가 막히면(404/429/503) 다른 제미나이 모델로 이어서 시도한다
+    async function callGemini(gemKey, prompt, images) {
+      let lastGemErr = null;
+      for (const model of GEM_MODELS) {
+        try {
+          const parts = [{ text: prompt }, ...images.map(im => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }))];
+          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(gemKey)}`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0.25 } })
+          });
+          if (!res.ok) {
+            lastGemErr = await apiError(res, `Gemini ${model}`);
+            // 400/401은 키·요청 자체의 문제라 모델을 바꿔도 같다.
+            // 403은 키 문제일 수도, 그 모델만 이 프로젝트에 막힌 것일 수도 있어 구분한다.
+            if ([400, 401].includes(res.status) || (res.status === 403 && /api.?key|credential|unauthenticated/i.test(lastGemErr.message))) break;
+            continue;
+          }
+          const data = await res.json();
+          const txt = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+          if (!txt.trim()) { lastGemErr = new Error(`Gemini ${model} · 빈 응답`); continue; }
+          return stripCodeFence(txt);
+        } catch (e) {
+          lastGemErr = e; // 시간 초과·네트워크 오류는 다음 모델로
+        }
+      }
+      throw lastGemErr || new Error("Gemini 호출 실패");
+    }
+
+    async function callAi(prompt, images = []) {
+      const gemKey = (localStorage.getItem(KEY_GEM) || "").trim();
+      const oneKey = (localStorage.getItem(KEY_ONE) || "").trim();
+      const order = images.length ? ["gemini"] : (preferredEngine === "oneai" ? ["oneai", "gemini"] : ["gemini", "oneai"]);
+      let lastErr = null; // 제미나이 쪽 사유를 우선 보존한다
+      for (const eng of order) {
+        if (eng === "gemini" && gemKey) {
+          try {
+            return await callGemini(gemKey, prompt, images);
+          } catch (e) { if (!lastErr) lastErr = e; }
+        }
+        if (eng === "oneai" && oneKey) {
+          try {
+            const res = await fetchWithTimeout("https://api.oneaiapikey.com/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${oneKey}` },
+              body: JSON.stringify({ model: "qwen3.8-27b-uncensored:free", temperature: 0.25, messages: [{ role: "user", content: prompt }] })
+            });
+            if (!res.ok) throw await apiError(res, "One AI");
+            const data = await res.json();
+            const txt = data?.choices?.[0]?.message?.content || "";
+            return stripCodeFence(txt);
+          } catch (e) {
+            // One AI는 CORS 허용 출처가 oneaiapikey.com뿐이라 브라우저 직접 호출이 막힌다.
+            // 사파리는 이것을 TypeError: Load failed로 던진다.
+            const err = (e instanceof TypeError || isNetworkError(e))
+              ? new Error("One AI는 브라우저(CORS) 제한으로 직접 호출이 안 돼요. Gemini 키를 사용해 주세요")
+              : e;
+            if (!lastErr) lastErr = err; // 제미나이 오류를 덮어쓰지 않는다
+          }
+        }
+      }
+      if (!gemKey && !oneKey) { $("settingsDialog").showModal(); throw new Error("⚙️에서 API 키를 먼저 저장해 주세요"); }
+      if (!lastErr) throw new Error(images.length && !gemKey ? "참고 이미지는 Gemini 키가 필요해요" : "AI 호출 실패");
+      if (isTimeoutErr(lastErr)) throw new Error("⏱️ 응답 시간 초과(90초) · 잠시 후 다시 눌러 주세요");
+      if (isNetworkError(lastErr)) throw new Error("네트워크/시간 초과(Load failed) · 잠시 후 다시 눌러 주세요");
+      throw lastErr;
+    }
+
+    function isCompleteHtml(html) {
+      return /<\/body\s*>/i.test(html || "") && /<\/html\s*>/i.test(html || "");
+    }
+
+    $("genCodeBtn").addEventListener("click", async () => {
+      const idea = $("ideaInput").value.trim();
+      if (!idea) { showToast("먼저 아이디어를 적어 주세요"); return; }
+      $("genCodeBtn").disabled = true;
+      $("genCodeBtn").textContent = "⏳ 코드 생성 중...";
+      saveCurrentToDrafts();
+      // 🛡️ '코드 바로 만들기'는 언제나 '✨ 새 앱' — 기존 앱이 붙어 있으면 작업을 백업하고 이름을 비워
+      //    새 앱이 기존 앱을 덮어쓰는 일이 생길 수 없게 한다 (기존 앱 수정은 🛠️ 수정 탭에서 직접 고를 때만)
+      const prevRepoBeforeNew = ($("repoNameInput").value || "").trim();
+      if (prevRepoBeforeNew) {
+        $("repoNameInput").value = "";
+        localStorage.setItem(KEY_REPO, "");
+        renderMyApps();
+        updateStatus();
+        showToast(`🆕 새 앱으로 시작 · '${prevRepoBeforeNew}' 수정은 🛠️ 수정 탭에서`);
+      }
+      try {
+        const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
+        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
+        if (!isCompleteHtml(html)) {
+          alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
+          restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+          return;
+        }
+        setCode(html, true);
+        if (!$("repoNameInput").value.trim()) {
+          try {
+            const slugRaw = await callAi(`다음 앱 아이디어를 2~3단어 영문 소문자+하이픈(-) GitHub 저장소 이름으로만 1줄 출력하라:\n${idea}`);
+            const slug = slugRaw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+            if (slug) {
+              $("repoNameInput").value = slug;
+              localStorage.setItem(KEY_REPO, slug);
+            }
+          } catch {}
+        }
+        updateStatus();
+        showToast("✅ 코드 생성 완료! 수정 탭에서 미리보기 하세요");
+        switchTab("fix");
+      } catch (e) {
+        restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+        showToast(e.message || "생성 실패");
+      } finally {
+        $("genCodeBtn").disabled = false;
+        $("genCodeBtn").textContent = "✦ 코드 바로 만들기";
+      }
+    });
+
+    $("applyFixAiBtn").addEventListener("click", async () => {
+      if (!currentHtml) { showToast("먼저 코드를 만들거나 불러오세요"); return; }
+      if (!memos.length) { showToast("수정 메모를 1개 이상 추가해 주세요"); return; }
+      $("applyFixAiBtn").disabled = true;
+      $("applyFixAiBtn").textContent = "⏳ 수정 반영 중...";
+      try {
+        const fixes = memos.map((m, i) => `${i + 1}. ${m}`).join("\n");
+        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지).\n\n[수정사항]\n${fixes}\n\n[기존 HTML]\n${currentHtml}`);
+        if (!isCompleteHtml(html)) {
+          alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
+          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+          return;
+        }
+        setCode(html, true);
+        memos = [];
+        renderMemos();
+        showToast("✅ 수정 완료! 미리보기로 확인해 보세요");
+      } catch (e) {
+        showToast(e.message || "수정 실패");
+      } finally {
+        $("applyFixAiBtn").disabled = false;
+        $("applyFixAiBtn").textContent = "✦ AI로 코드 바로 고치기";
+      }
+    });
+
+    $("undoBtn").addEventListener("click", undoCode);
+    $("undoFixBtn").addEventListener("click", undoCode);
+
+    $("copySpecBtn").addEventListener("click", async () => {
+      const idea = $("ideaInput").value.trim() || "(아이디어 입력)";
+      await navigator.clipboard.writeText(`[웹앱 제작 요청]\n목표: ${idea}\n조건: 아이폰 사파리 최적화, OLED 다크, 단일 index.html`);
+      showToast("프롬프트 복사 완료");
+    });
+    $("importHtmlBtn").addEventListener("click", () => {
+      $("extHtmlInput").value = "";
+      $("importHtmlDialog").showModal();
+    });
+    $("cancelImportBtn").addEventListener("click", () => $("importHtmlDialog").close());
+    $("confirmImportBtn").addEventListener("click", () => {
+      const code = $("extHtmlInput").value.trim();
+      if (!code) { showToast("HTML 코드를 붙여넣어 주세요"); return; }
+      saveCurrentToDrafts();
+      setCode(code, true, true);
+      $("importHtmlDialog").close();
+      showToast("✅ 외부 HTML 불러옴! 미리보기·수정 가능");
+      switchTab("fix");
+    });
+
+    $("copyFixesBtn").addEventListener("click", async () => {
+      if (!memos.length) { showToast("수정 메모가 없어요"); return; }
+      const repo = ($("repoNameInput").value || "").trim() || "웹앱";
+      await navigator.clipboard.writeText(`[${repo} 일괄 수정 ${memos.length}건]\n` + memos.map((m, i) => `${i + 1}) ${m}`).join("\n"));
+      showToast("수정요청서 복사 완료");
+    });
+
+    if ($("loadSampleBtn")) $("loadSampleBtn").addEventListener("click", () => {
+      const sample = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#000;color:#fff;font-family:-apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center}.box{padding:24px;border:1px solid #2c2c36;border-radius:20px;background:#121216;width:84%}.num{font-size:52px;font-weight:800;color:#0a84ff;margin:10px 0}button{background:#0a84ff;color:#fff;border:none;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700}</style></head><body><div class="box"><h3>💧 오늘 물 마시기</h3><div class="num" id="n">0</div><button onclick="document.getElementById('n').textContent=++c">+1잔</button><script>let c=0<\/script></div></body></html>`;
+      setCode(sample, true);
+      showToast("예시 앱 불러옴! 미리보기 눌러 보세요");
+      switchTab("fix");
+    });
+
+    $("openPreviewBtn").addEventListener("click", () => {
+      if (!currentHtml) { showToast("먼저 코드를 만들거나 예시 앱을 여세요"); return; }
+      $("previewFrame").srcdoc = currentHtml;
+      $("previewOverlay").classList.add("open");
+    });
+    $("closePreviewBtn").addEventListener("click", () => $("previewOverlay").classList.remove("open"));
+    $("quickMemoBtn").addEventListener("click", () => {
+      $("previewOverlay").classList.remove("open");
+      switchTab("fix");
+      $("memoInput").focus();
+    });
+
+    function renderMyApps() {
+      $("myAppsList").innerHTML = myApps.map(a => `
+        <div class="app-row">
+          <a href="${a.url}" target="_blank">🌐 ${a.repo} ↗</a>
+          ${a.repo === "vibe-studio"
+            ? `<span style="font-size:11px;font-weight:700;color:var(--green);padding:4px 8px;">현재 앱</span>`
+            : `<button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>
+               <button type="button" class="mini-btn" data-rename="${a.repo}" style="color:var(--sub);">이름 변경</button>`}
+        </div>
+      `).join("");
+      const curRepo = ($("repoNameInput").value || "").trim();
+      const editable = myApps.filter(a => a.repo !== "vibe-studio");
+      const newChipLabel = !curRepo && currentHtml ? `✨ ${getCurrentAppTitle().slice(0, 10)}` : "✨ 새 앱";
+      $("fixAppChips").innerHTML = [
+        `<button type="button" class="chip ${!curRepo ? "on" : ""}" data-fix-repo="">${newChipLabel.replace(/</g, "&lt;")}</button>`,
+        ...editable.map(a => `<button type="button" class="chip ${curRepo === a.repo ? "on" : ""}" data-fix-repo="${a.repo}">🌐 ${a.repo}</button>`)
+      ].join("");
+    }
+
+    async function syncRepos(silent = false) {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      try {
+        const res = await fetch(token ? "https://api.github.com/user/repos?sort=updated&per_page=25" : "https://api.github.com/users/paultreclau/repos?sort=updated&per_page=25", { headers });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const repos = await res.json();
+        const totalKb = repos.reduce((acc, r) => acc + (Number(r.size) || 0), 0);
+        const totalMb = totalKb / 1024;
+        const pct = Math.max(0.01, (totalMb / 1024) * 100);
+        const pctTxt = pct < 0.1 ? "0.1% 미만" : `${pct.toFixed(1)}%`;
+        const rem = Number(res.headers.get("X-RateLimit-Remaining") || 0);
+        const lim = Number(res.headers.get("X-RateLimit-Limit") || 0);
+        const apiPct = lim ? ` · 1시간 리셋 ${Math.round((rem / lim) * 100)}% 남음` : "";
+        $("ghUsageText").innerHTML = `누적 용량 <b>${pctTxt}</b>${apiPct}`;
+        const pages = repos.filter(r => r.has_pages).map(r => ({
+          repo: r.name,
+          url: `https://${r.owner.login}.github.io/${r.name}/`
+        }));
+        if (pages.length) {
+          const merged = [...pages];
+          myApps.forEach(a => { if (!merged.some(m => m.repo === a.repo)) merged.push(a); });
+          myApps = merged;
+          localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+          renderMyApps();
+        }
+        if (!silent) showToast(`웹앱 ${pages.length}개 동기화됨`);
+      } catch {
+        if (!silent) showToast("동기화 실패");
+      }
+    }
+
+    async function loadRepoForEdit(repo) {
+      if (!repo) return;
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      const headers = { "Accept": "application/vnd.github+json" };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      let owner = "paultreclau";
+      try {
+        if (token) {
+          const me = await (await fetch("https://api.github.com/user", { headers })).json();
+          owner = me.login || owner;
+        }
+        showToast(`${repo} 불러오는 중...`);
+        saveCurrentToDrafts();
+        const fj = await (await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers })).json();
+        const decoded = decodeURIComponent(escape(atob((fj.content || "").replace(/\s+/g, ""))));
+        $("repoNameInput").value = repo;
+        localStorage.setItem(KEY_REPO, repo);
+        setCode(decoded, true, false);
+        renderMyApps();
+        showToast(`✅ ${repo} 불러옴!`);
+        switchTab("fix");
+      } catch { showToast("불러오기 실패"); }
+    }
+
+    $("syncReposBtn").addEventListener("click", () => syncRepos(false));
+    $("fixRefreshAppsBtn").addEventListener("click", () => syncRepos(false));
+    $("fixAppChips").addEventListener("click", (e) => {
+      const c = e.target.closest("[data-fix-repo]");
+      if (!c) return;
+      const repo = c.dataset.fixRepo;
+      if (!repo) { $("resetDraftBtn").click(); return; }
+      loadRepoForEdit(repo);
+    });
+    $("myAppsList").addEventListener("click", (e) => {
+      const renameBtn = e.target.closest("[data-rename]");
+      if (renameBtn) { openRenameDialog(renameBtn.dataset.rename); return; }
+      const btn = e.target.closest(".mini-btn");
+      if (!btn) return;
+      loadRepoForEdit(btn.dataset.repo);
+    });
+
+    $("deployGhBtn").addEventListener("click", async () => {
+      if (!currentHtml) { showToast("먼저 코드를 만드세요"); return; }
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      if (!token) { $("settingsDialog").showModal(); showToast("GitHub 토큰을 저장해 주세요"); return; }
+      let repo = ($("repoNameInput").value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+      if (!repo) {
+        const d = new Date();
+        repo = `vibe-app-${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}-${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}`;
+        $("repoNameInput").value = repo;
+      }
+      $("deployGhBtn").disabled = true;
+      $("deployGhBtn").textContent = "⏳ 배포 중...";
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+      try {
+        const me = await (await fetch("https://api.github.com/user", { headers })).json();
+        const owner = me.login;
+        const chk = await fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers });
+        if (chk.status === 404) {
+          await fetch("https://api.github.com/user/repos", { method: "POST", headers, body: JSON.stringify({ name: repo, private: false }) });
+        }
+        let sha;
+        const fRes = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers });
+        if (fRes.ok) sha = (await fRes.json()).sha;
+        const put = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, {
+          method: "PUT", headers,
+          body: JSON.stringify({ message: "Deploy from Vibe Studio Pro", content: btoa(unescape(encodeURIComponent(currentHtml))), ...(sha ? { sha } : {}) })
+        });
+        if (!put.ok) throw new Error(`HTTP ${put.status}`);
+        await fetch(`https://api.github.com/repos/${owner}/${repo}/pages`, { method: "POST", headers, body: JSON.stringify({ source: { branch: "main", path: "/" } }) }).catch(() => {});
+        const url = `https://${owner}.github.io/${repo}/`;
+        isDirty = false;
+        localStorage.setItem(KEY_DIRTY, "0");
+        localStorage.setItem(KEY_REPO, repo);
+        myApps = [{ repo, url }, ...myApps.filter(a => a.repo !== repo)];
+        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        renderMyApps();
+        $("deployResult").style.display = "block";
+        $("deployResult").innerHTML = `✅ 배포 완료! (30~60초 후 열림)<br><a href="${url}" target="_blank" style="color:var(--green);font-weight:700;">${url} ↗</a>`;
+        showToast("🚀 배포 완료!");
+      } catch (e) {
+        showToast(e.message || "배포 오류");
+      } finally {
+        $("deployGhBtn").disabled = false;
+        $("deployGhBtn").textContent = "🚀 GitHub 직접 배포";
+      }
+    });
+
+    $("copyPickleDeployBtn").addEventListener("click", async () => {
+      if (!currentHtml) { showToast("먼저 코드를 만드세요"); return; }
+      const repo = ($("repoNameInput").value || "").trim() || "웹앱";
+      await navigator.clipboard.writeText(`[${repo} 배포 요청]\n아래 HTML을 GitHub Pages에 배포해 줘:\n\n${currentHtml}`);
+      showToast("피클 배포 복사 완료");
+    });
+    $("downloadHtmlBtn").addEventListener("click", () => {
+      if (!currentHtml) { showToast("먼저 코드를 만드세요"); return; }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([currentHtml], { type: "text/html;charset=utf-8" }));
+      a.download = "index.html";
+      a.click();
+    });
+
+    let pendingDel = "";
+    $("openDeleteRepoBtn").addEventListener("click", () => {
+      const repo = ($("repoNameInput").value || "").trim().toLowerCase();
+      if (!repo) { showToast("삭제할 저장소 이름을 먼저 입력하세요"); return; }
+      pendingDel = repo;
+      $("delTargetName").textContent = repo;
+      $("delConfirmInput").value = "";
+      $("confirmDelRepoBtn").disabled = true;
+      $("delErrBox").style.display = "none";
+      $("deleteRepoDialog").showModal();
+    });
+    $("delConfirmInput").addEventListener("input", () => { $("confirmDelRepoBtn").disabled = $("delConfirmInput").value.trim() !== pendingDel; });
+    $("cancelDelRepoBtn").addEventListener("click", () => $("deleteRepoDialog").close());
+    $("confirmDelRepoBtn").addEventListener("click", async () => {
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json" };
+      try {
+        const me = await (await fetch("https://api.github.com/user", { headers })).json();
+        const del = await fetch(`https://api.github.com/repos/${me.login}/${pendingDel}`, { method: "DELETE", headers });
+        if (del.status === 403) { $("delErrBox").textContent = "토큰에 delete_repo 권한이 없습니다."; $("delErrBox").style.display = "block"; return; }
+        if (!del.ok && del.status !== 204) throw new Error(`HTTP ${del.status}`);
+        $("deleteRepoDialog").close();
+        myApps = myApps.filter(a => a.repo !== pendingDel);
+        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        renderMyApps();
+        $("repoNameInput").value = "";
+        updateStatus();
+        showToast(`🗑️ ${pendingDel} 삭제됨`);
+      } catch (e) { $("delErrBox").textContent = e.message; $("delErrBox").style.display = "block"; }
+    });
+
+    // ✏️ 저장소 이름 변경 — GitHub PATCH /repos/{owner}/{repo} { name } (deploy/delete와 같은 토큰 사용)
+    let pendingRename = "";
+    function openRenameDialog(repo) {
+      if (!repo) return;
+      pendingRename = repo;
+      $("renameOldName").textContent = repo;
+      $("renameNewInput").value = repo;
+      $("renameErrBox").textContent = "";
+      $("renameErrBox").style.display = "none";
+      $("confirmRenameRepoBtn").disabled = false;
+      $("confirmRenameRepoBtn").textContent = "변경하기";
+      $("renameRepoDialog").showModal();
+      setTimeout(() => { try { $("renameNewInput").focus(); $("renameNewInput").select(); } catch {} }, 60);
+    }
+    function cleanRepoName(v) {
+      return String(v || "").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    }
+    $("cancelRenameRepoBtn").addEventListener("click", () => $("renameRepoDialog").close());
+    $("renameNewInput").addEventListener("input", () => { $("renameErrBox").style.display = "none"; });
+    $("renameNewInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("confirmRenameRepoBtn").click(); });
+    $("confirmRenameRepoBtn").addEventListener("click", async () => {
+      const oldRepo = pendingRename;
+      if (!oldRepo) return;
+      const newRepo = cleanRepoName($("renameNewInput").value);
+      $("renameNewInput").value = newRepo;
+      const errBox = $("renameErrBox");
+      const showRenameErr = (m) => { errBox.textContent = m; errBox.style.display = "block"; };
+      errBox.style.display = "none";
+      if (!newRepo) { showRenameErr("새 이름을 넣어 주세요 (영문 소문자·숫자·하이픈)."); return; }
+      if (newRepo === oldRepo) { $("renameRepoDialog").close(); showToast("이름이 같아요"); return; }
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      if (!token) { $("renameRepoDialog").close(); $("settingsDialog").showModal(); showToast("GitHub 토큰을 저장해 주세요"); return; }
+      const btn = $("confirmRenameRepoBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ 변경 중...";
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+      try {
+        let owner = "paultreclau";
+        const meRes = await fetch("https://api.github.com/user", { headers });
+        if (meRes.ok) { const me = await meRes.json(); owner = me.login || owner; }
+        const res = await fetch(`https://api.github.com/repos/${owner}/${oldRepo}`, { method: "PATCH", headers, body: JSON.stringify({ name: newRepo }) });
+        if (!res.ok) {
+          let detail = "";
+          try {
+            const body = await res.json();
+            detail = (body && (body.message || "")) || "";
+            if (body && body.errors && body.errors.length) {
+              const e0 = body.errors[0];
+              detail = [detail, e0.message || e0.field || ""].filter(Boolean).join(" · ");
+            }
+          } catch {}
+          if (res.status === 422) showRenameErr(`'${newRepo}' 이름을 쓸 수 없어요 · 이미 있는 저장소이거나 형식이 맞지 않습니다. 다른 이름으로 시도해 주세요.${detail ? ` (${detail})` : ""}`);
+          else if (res.status === 404) showRenameErr(`'${oldRepo}' 저장소를 찾을 수 없어요 · 이미 삭제·변경됐는지 확인해 주세요.${detail ? ` (${detail})` : ""}`);
+          else if (res.status === 401) showRenameErr("GitHub 토큰이 만료됐거나 올바르지 않습니다 · ⚙️에서 다시 저장해 주세요.");
+          else if (res.status === 403) showRenameErr(`이 저장소를 변경할 권한이 없습니다 · 토큰에 repo 권한이 필요합니다.${detail ? ` (${detail})` : ""}`);
+          else showRenameErr(`이름 변경 실패 · HTTP ${res.status}${detail ? ` · ${detail}` : ""}`);
+          return;
+        }
+        await res.json().catch(() => ({}));
+        const newUrl = `https://${owner}.github.io/${newRepo}/`;
+        myApps = myApps.map(a => a.repo === oldRepo ? { ...a, repo: newRepo, url: newUrl } : a);
+        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        if (($("repoNameInput").value || "").trim() === oldRepo || (localStorage.getItem(KEY_REPO) || "").trim() === oldRepo) {
+          $("repoNameInput").value = newRepo;
+          localStorage.setItem(KEY_REPO, newRepo);
+          updateStatus();
+        }
+        renderMyApps();
+        $("renameRepoDialog").close();
+        showToast(`✅ '${newRepo}'(으)로 이름 변경 완료!`);
+      } catch (e) {
+        showRenameErr(`이름 변경 실패 · ${(e && e.message) || "네트워크 오류"} · 잠시 후 다시 시도해 주세요.`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "변경하기";
+      }
+    });
+
+    $("repoNameInput").addEventListener("input", () => {
+      localStorage.setItem(KEY_REPO, $("repoNameInput").value);
+      updateStatus();
+    });
+    $("resetDraftBtn").addEventListener("click", () => {
+      saveCurrentToDrafts();
+      currentHtml = ""; prevHtml = ""; isDirty = false; memos = [];
+      localStorage.removeItem(KEY_CODE); localStorage.removeItem(KEY_PREV);
+      localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
+      localStorage.removeItem(KEY_IDEA); localStorage.removeItem(KEY_MEMOS);
+      $("repoNameInput").value = "";
+      setRandomIdea(false);
+      renderMemos();
+      updateStatus();
+      showToast("🧹 새 작업으로 초기화했어요");
+    });
+    $("guideBtn").addEventListener("click", () => $("guideDialog").showModal());
+    $("closeGuideX").addEventListener("click", () => $("guideDialog").close());
+    $("closeGuideBtn").addEventListener("click", () => $("guideDialog").close());
+    $("settingsBtn").addEventListener("click", () => {
+      $("gemKeyInput").value = localStorage.getItem(KEY_GEM) || "";
+      $("oneKeyInput").value = localStorage.getItem(KEY_ONE) || "";
+      $("ghTokenInput").value = localStorage.getItem(KEY_GH) || "";
+      $("settingsDialog").showModal();
+    });
+    $("closeSettingsBtn").addEventListener("click", () => $("settingsDialog").close());
+    $("saveSettingsBtn").addEventListener("click", () => {
+      localStorage.setItem(KEY_GEM, $("gemKeyInput").value.trim());
+      localStorage.setItem(KEY_ONE, $("oneKeyInput").value.trim());
+      localStorage.setItem(KEY_GH, $("ghTokenInput").value.trim());
+      $("settingsDialog").close();
+      updateStatus();
+      syncRepos(true);
+      showToast("설정 저장됨");
+    });
+    $("exportCfgBtn").addEventListener("click", async () => {
+      const payload = {
+        g: $("gemKeyInput").value.trim() || localStorage.getItem(KEY_GEM) || "",
+        o: $("oneKeyInput").value.trim() || localStorage.getItem(KEY_ONE) || "",
+        h: $("ghTokenInput").value.trim() || localStorage.getItem(KEY_GH) || ""
+      };
+      await navigator.clipboard.writeText("VIBE_CFG:" + btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+      showToast("📤 키 3종 전체 복사 완료! 홈화면 앱에서 '한 번에 넣기' 누르세요");
+    });
+    $("importCfgBtn").addEventListener("click", async () => {
+      try {
+        const txt = (await navigator.clipboard.readText()).trim();
+        if (!txt.startsWith("VIBE_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
+        const cfg = JSON.parse(decodeURIComponent(escape(atob(txt.slice(9)))));
+        if (cfg.g !== undefined) { $("gemKeyInput").value = cfg.g; localStorage.setItem(KEY_GEM, cfg.g); }
+        if (cfg.o !== undefined) { $("oneKeyInput").value = cfg.o; localStorage.setItem(KEY_ONE, cfg.o); }
+        if (cfg.h !== undefined) { $("ghTokenInput").value = cfg.h; localStorage.setItem(KEY_GH, cfg.h); }
+        updateStatus();
+        syncRepos(true);
+        showToast("✅ 키 3종 한 번에 불러오기 완료!");
+      } catch {
+        showToast("클립보드 읽기 권한을 허용하거나 다시 복사해 주세요");
+      }
+    });
+    $("reloadBtn").addEventListener("click", () => {
+      const u = new URL(location.href);
+      u.searchParams.set("v", Date.now());
+      location.replace(u.toString());
+    });
+
+    const IDEA_EXAMPLES = [
+      "오늘 참은 커피(+4,500원)·택시(+8,000원)를 누르면 이번 달 절약액이 커지는 OLED 다크 저금통 앱 만들어줘",
+      "토스 스타일 무지출 챌린지 달력: 지출 0원인 날을 누르면 황금 스탬프가 찍히고 연속 기록을 세는 앱 만들어줘",
+      "오늘 쓴 돈 1초 입력 & 소비 온도계: 하루 예산을 정해두고 남을수록 시원한 파란색, 넘치면 빨간색 게이지가 차는 앱 만들어줘",
+      "2분 심호흡 명상 가이드: 4초 들이마시고 4초 멈추고 6초 내쉬는 애니메이션 원이 부드럽게 커졌다 줄어드는 애플 스타일 앱 만들어줘",
+      "드로잉·유화 작업용 30분 집중 / 5분 휴식 원형 게이지 타이머와 일일 작업 횟수 기록 앱 만들어줘",
+      "사진 속 모자이크 & 블러 편집기: 아이폰 사진을 올려 손가락으로 문지른 부분만 깔끔하게 가리고 저장하는 개인정보 보호 앱 만들어줘",
+      "초간단 N빵·모임 정산기: 총액과 인원·할인만 넣으면 1원 단위까지 계산하고 카톡 복사용 문구로 뽑아주는 앱 만들어줘",
+      "카메라로 찍은 그림이나 참고 이미지를 흑백·고대비로 바로 전환하고 3분할 구도선을 겹쳐보는 뷰파인더 웹앱 만들어줘",
+      "오늘 뭐 먹지? 결정장애 해결 룰렛: 한식·중식·일식·분식·카페 후보를 넣고 돌리면 경쾌하게 멈추는 회전 룰렛 앱 만들어줘",
+      "하루 3줄 감사·감정 카드 일기: 오늘의 기분 이모지와 3줄만 적으면 예쁜 폴라로이드 카드처럼 쌓이는 앱 만들어줘",
+      "당근마켓에 올릴 물건 이름과 상태만 고르면 깔끔한 판매글 문구를 바로 만들어주는 앱 만들어줘",
+      "반응속도 테스트 게임: 화면이 초록색으로 바뀌는 순간 터치해 ms 기록과 상위 몇 %인지 알려주는 미니게임 만들어줘",
+      "부모님 병원 동행 시 챙길 서류·질문 목록을 체크하고 진료 메모를 저장하는 심플한 수첩 앱 만들어줘",
+      "매일 복용하는 약과 영양제 체크리스트와 남은 일수를 한눈에 보는 OLED 다크 복약 기록 앱 만들어줘",
+      "구독 서비스 정리 계산기: 넷플릭스·유튜브 등 월 구독료를 적으면 1년 총액과 하루 비용으로 환산해 보여주는 앱 만들어줘",
+      "장보기 전 냉장고에 남은 재료와 살 목록을 1줄씩 적고 터치로 지우는 초간단 장바구니 앱 만들어줘"
+    ];
+
+    let aiIdeaQueue = [];
+    let ideaStep = 0;
+
+    function setRandomIdea(excludeCurrent = false) {
+      const cur = ($("ideaInput").value || "").trim();
+      const pool = excludeCurrent ? IDEA_EXAMPLES.filter(x => x !== cur) : IDEA_EXAMPLES;
+      $("ideaInput").value = pool[Math.floor(Math.random() * pool.length)];
+      $("clearIdeaBtn").style.display = "grid";
+    }
+
+    async function fetchMoreAiIdeas() {
+      const btn = $("shuffleIdeaBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ 생성중";
+      try {
+        const raw = await callAi(`아이폰 사파리로 1개 HTML 파일로 만들 수 있는 실용적이고 참신한 미니 웹앱 아이디어 5가지를 한국어로 작성하라.
+조건:
+- 토스 인앱 스타일(절약·습관·계산), 앱스토어 인기 유틸리티(타이머·사진·메모), 미니게임, 창작 도구를 골고루 섞어라.
+- 각 줄은 번호 없이 "... 웹앱 만들어줘" 형태의 한 문장 프롬프트로만 출력하라.`);
+        const lines = raw.split("\n").map(s => s.replace(/^[\d\.\-\*\•\s]+/, "").trim()).filter(s => s.length > 10);
+        if (lines.length) {
+          aiIdeaQueue.push(...lines);
+        }
+      } catch {}
+      btn.disabled = false;
+      btn.textContent = "🎲 다른 예시";
+    }
+
+    $("ideaInput").addEventListener("input", () => {
+      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+      $("clearIdeaBtn").style.display = $("ideaInput").value.trim() ? "grid" : "none";
+    });
+    $("clearIdeaBtn").addEventListener("click", () => {
+      $("ideaInput").value = "";
+      localStorage.removeItem(KEY_IDEA);
+      $("clearIdeaBtn").style.display = "none";
+      $("ideaInput").focus();
+    });
+    $("shuffleIdeaBtn").addEventListener("click", async () => {
+      ideaStep++;
+      if (aiIdeaQueue.length > 0) {
+        $("ideaInput").value = aiIdeaQueue.shift();
+        localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+        $("clearIdeaBtn").style.display = "grid";
+        return;
+      }
+      const hasKey = !!(localStorage.getItem(KEY_GEM) || localStorage.getItem(KEY_ONE) || "").trim();
+      if (hasKey && ideaStep >= 2) {
+        await fetchMoreAiIdeas();
+        if (aiIdeaQueue.length > 0) {
+          $("ideaInput").value = aiIdeaQueue.shift();
+          localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+          $("clearIdeaBtn").style.display = "grid";
+          showToast("✨ 새 AI 아이디어 생성됨");
+          return;
+        }
+      }
+      setRandomIdea(true);
+      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+    });
+
+    // 🛡️ 기본 시작은 언제나 '✨ 새 앱' — 저장하지 않은 작업(dirty)이 없으면 지난 세션의 저장소 이름을 붙이지 않는다
+    if (isDirty) {
+      const savedRepo = localStorage.getItem(KEY_REPO) || "";
+      if (savedRepo) $("repoNameInput").value = savedRepo;
+    } else {
+      $("repoNameInput").value = "";
+      localStorage.removeItem(KEY_REPO);
+    }
+    const savedIdea = localStorage.getItem(KEY_IDEA) || "";
+    if (savedIdea.trim()) {
+      $("ideaInput").value = savedIdea;
+      $("clearIdeaBtn").style.display = "grid";
+    } else {
+      setRandomIdea(false);
+    }
+    $("toggleDraftsBtn").addEventListener("click", () => {
+      const open = $("draftsPanel").style.display === "none";
+      $("draftsPanel").style.display = open ? "block" : "none";
+      $("draftChevron").textContent = open ? "▴" : "▾";
+    });
+    $("draftsList").addEventListener("click", (e) => {
+      const del = e.target.closest("[data-draft-del]");
+      if (del) {
+        drafts.splice(Number(del.dataset.draftDel), 1);
+        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        renderDrafts();
+        showToast("임시 작업 삭제됨");
+        return;
+      }
+      const load = e.target.closest("[data-draft-load]");
+      if (load) {
+        const idx = Number(load.dataset.draftLoad);
+        const item = drafts[idx];
+        if (!item) return;
+        drafts.splice(idx, 1);
+        saveCurrentToDrafts();
+        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        $("repoNameInput").value = item.repo || "";
+        localStorage.setItem(KEY_REPO, item.repo || "");
+        if (item.idea) {
+          $("ideaInput").value = item.idea;
+          localStorage.setItem(KEY_IDEA, item.idea);
+          $("clearIdeaBtn").style.display = "grid";
+        }
+        memos = [...(item.memos || [])];
+        renderMemos();
+        setCode(item.html, true, true);
+        renderDrafts();
+        showToast(`✅ '${item.title}' 이어서 작업합니다`);
+      }
+    });
+
+    renderMemos();
+    renderDrafts();
+    renderMyApps();
+    updateStatus();
+    syncRepos(true);
+  </script>
+</body>
+</html>

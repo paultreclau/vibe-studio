@@ -206,6 +206,7 @@
       color: var(--blue); border-radius: 9px;
       padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
     }
+    .app-row .mini-btn { white-space: nowrap; flex-shrink: 0; }
 
     /* Floating 3-Tab Glass Bar */
     .tab-dock-wrap {
@@ -470,6 +471,18 @@
     <div class="btn-grid" style="margin-top:0;">
       <button class="btn" id="cancelDelRepoBtn">취소</button>
       <button class="btn" id="confirmDelRepoBtn" disabled style="background:var(--red);border-color:transparent;color:#fff;">완전 삭제</button>
+    </div>
+  </dialog>
+
+  <!-- Rename Repository Dialog -->
+  <dialog id="renameRepoDialog">
+    <h3 style="margin:0 0 8px;font-size:16px;">✏️ 저장소 이름 변경</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--sub);">현재 이름: <b id="renameOldName" style="color:var(--text);"></b><br>GitHub 주소와 내 앱 목록도 새 이름으로 바뀝니다.</p>
+    <input type="text" id="renameNewInput" placeholder="새 저장소 이름" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin-bottom:10px;" />
+    <div id="renameErrBox" style="display:none;font-size:12px;color:var(--red);margin-bottom:10px;"></div>
+    <div class="btn-grid" style="margin-top:0;">
+      <button class="btn" id="cancelRenameRepoBtn">취소</button>
+      <button class="btn primary" id="confirmRenameRepoBtn">변경하기</button>
     </div>
   </dialog>
 
@@ -966,7 +979,8 @@
           <a href="${a.url}" target="_blank">🌐 ${a.repo} ↗</a>
           ${a.repo === "vibe-studio"
             ? `<span style="font-size:11px;font-weight:700;color:var(--green);padding:4px 8px;">현재 앱</span>`
-            : `<button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>`}
+            : `<button type="button" class="mini-btn" data-repo="${a.repo}">불러와 수정</button>
+               <button type="button" class="mini-btn" data-rename="${a.repo}" style="color:var(--sub);">이름 변경</button>`}
         </div>
       `).join("");
       const curRepo = ($("repoNameInput").value || "").trim();
@@ -1045,6 +1059,8 @@
       loadRepoForEdit(repo);
     });
     $("myAppsList").addEventListener("click", (e) => {
+      const renameBtn = e.target.closest("[data-rename]");
+      if (renameBtn) { openRenameDialog(renameBtn.dataset.rename); return; }
       const btn = e.target.closest(".mini-btn");
       if (!btn) return;
       loadRepoForEdit(btn.dataset.repo);
@@ -1140,6 +1156,84 @@
         updateStatus();
         showToast(`🗑️ ${pendingDel} 삭제됨`);
       } catch (e) { $("delErrBox").textContent = e.message; $("delErrBox").style.display = "block"; }
+    });
+
+    // ✏️ 저장소 이름 변경 — GitHub PATCH /repos/{owner}/{repo} { name } (deploy/delete와 같은 토큰 사용)
+    let pendingRename = "";
+    function openRenameDialog(repo) {
+      if (!repo) return;
+      pendingRename = repo;
+      $("renameOldName").textContent = repo;
+      $("renameNewInput").value = repo;
+      $("renameErrBox").textContent = "";
+      $("renameErrBox").style.display = "none";
+      $("confirmRenameRepoBtn").disabled = false;
+      $("confirmRenameRepoBtn").textContent = "변경하기";
+      $("renameRepoDialog").showModal();
+      setTimeout(() => { try { $("renameNewInput").focus(); $("renameNewInput").select(); } catch {} }, 60);
+    }
+    function cleanRepoName(v) {
+      return String(v || "").toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    }
+    $("cancelRenameRepoBtn").addEventListener("click", () => $("renameRepoDialog").close());
+    $("renameNewInput").addEventListener("input", () => { $("renameErrBox").style.display = "none"; });
+    $("renameNewInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("confirmRenameRepoBtn").click(); });
+    $("confirmRenameRepoBtn").addEventListener("click", async () => {
+      const oldRepo = pendingRename;
+      if (!oldRepo) return;
+      const newRepo = cleanRepoName($("renameNewInput").value);
+      $("renameNewInput").value = newRepo;
+      const errBox = $("renameErrBox");
+      const showRenameErr = (m) => { errBox.textContent = m; errBox.style.display = "block"; };
+      errBox.style.display = "none";
+      if (!newRepo) { showRenameErr("새 이름을 넣어 주세요 (영문 소문자·숫자·하이픈)."); return; }
+      if (newRepo === oldRepo) { $("renameRepoDialog").close(); showToast("이름이 같아요"); return; }
+      const token = (localStorage.getItem(KEY_GH) || "").trim();
+      if (!token) { $("renameRepoDialog").close(); $("settingsDialog").showModal(); showToast("GitHub 토큰을 저장해 주세요"); return; }
+      const btn = $("confirmRenameRepoBtn");
+      btn.disabled = true;
+      btn.textContent = "⏳ 변경 중...";
+      const headers = { "Authorization": `Bearer ${token}`, "Accept": "application/vnd.github+json", "Content-Type": "application/json" };
+      try {
+        let owner = "paultreclau";
+        const meRes = await fetch("https://api.github.com/user", { headers });
+        if (meRes.ok) { const me = await meRes.json(); owner = me.login || owner; }
+        const res = await fetch(`https://api.github.com/repos/${owner}/${oldRepo}`, { method: "PATCH", headers, body: JSON.stringify({ name: newRepo }) });
+        if (!res.ok) {
+          let detail = "";
+          try {
+            const body = await res.json();
+            detail = (body && (body.message || "")) || "";
+            if (body && body.errors && body.errors.length) {
+              const e0 = body.errors[0];
+              detail = [detail, e0.message || e0.field || ""].filter(Boolean).join(" · ");
+            }
+          } catch {}
+          if (res.status === 422) showRenameErr(`'${newRepo}' 이름을 쓸 수 없어요 · 이미 있는 저장소이거나 형식이 맞지 않습니다. 다른 이름으로 시도해 주세요.${detail ? ` (${detail})` : ""}`);
+          else if (res.status === 404) showRenameErr(`'${oldRepo}' 저장소를 찾을 수 없어요 · 이미 삭제·변경됐는지 확인해 주세요.${detail ? ` (${detail})` : ""}`);
+          else if (res.status === 401) showRenameErr("GitHub 토큰이 만료됐거나 올바르지 않습니다 · ⚙️에서 다시 저장해 주세요.");
+          else if (res.status === 403) showRenameErr(`이 저장소를 변경할 권한이 없습니다 · 토큰에 repo 권한이 필요합니다.${detail ? ` (${detail})` : ""}`);
+          else showRenameErr(`이름 변경 실패 · HTTP ${res.status}${detail ? ` · ${detail}` : ""}`);
+          return;
+        }
+        await res.json().catch(() => ({}));
+        const newUrl = `https://${owner}.github.io/${newRepo}/`;
+        myApps = myApps.map(a => a.repo === oldRepo ? { ...a, repo: newRepo, url: newUrl } : a);
+        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        if (($("repoNameInput").value || "").trim() === oldRepo || (localStorage.getItem(KEY_REPO) || "").trim() === oldRepo) {
+          $("repoNameInput").value = newRepo;
+          localStorage.setItem(KEY_REPO, newRepo);
+          updateStatus();
+        }
+        renderMyApps();
+        $("renameRepoDialog").close();
+        showToast(`✅ '${newRepo}'(으)로 이름 변경 완료!`);
+      } catch (e) {
+        showRenameErr(`이름 변경 실패 · ${(e && e.message) || "네트워크 오류"} · 잠시 후 다시 시도해 주세요.`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "변경하기";
+      }
     });
 
     $("repoNameInput").addEventListener("input", () => {
