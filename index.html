@@ -770,8 +770,9 @@
           });
           if (!res.ok) {
             lastGemErr = await apiError(res, `Gemini ${model}`);
-            // 400/401/403은 키·요청 자체의 문제라 모델을 바꿔도 같다
-            if ([400, 401, 403].includes(res.status)) break;
+            // 400/401은 키·요청 자체의 문제라 모델을 바꿔도 같다.
+            // 403은 키 문제일 수도, 그 모델만 이 프로젝트에 막힌 것일 수도 있어 구분한다.
+            if ([400, 401].includes(res.status) || (res.status === 403 && /api.?key|credential|unauthenticated/i.test(lastGemErr.message))) break;
             continue;
           }
           const data = await res.json();
