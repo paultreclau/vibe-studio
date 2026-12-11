@@ -1445,6 +1445,10 @@
       localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
       localStorage.removeItem(KEY_IDEA); localStorage.removeItem(KEY_MEMOS);
       $("repoNameInput").value = "";
+      $("refLinkInput").value = "";
+      $("fixRefLinkInput").value = "";
+      $("refLinkPanel").classList.remove("open");
+      $("fixRefLinkPanel").classList.remove("open");
       setRandomIdea(false);
       renderMemos();
       renderCreateRefLinks();
