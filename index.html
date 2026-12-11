@@ -493,7 +493,7 @@
     <div style="display:grid;gap:9px;font-size:13px;line-height:1.55;">
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
         <b style="color:var(--blue);">0. 처음 1번 준비 (⚙️)</b><br>
-        • Google AI Studio 키(<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue);">복사 ↗</a>) + 선택 One AI 키<br>
+        • Google AI Studio 키 2개 (<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue);">복사 ↗</a>) — 키 1 메인, 키 2는 백업(선택)<br>
         • GitHub 토큰(<a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=Vibe-Studio" target="_blank" style="color:var(--blue);">발급 ↗</a>)
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
@@ -547,10 +547,11 @@
   <!-- Settings Dialog -->
   <dialog id="settingsDialog">
     <h3 style="margin:0 0 10px;font-size:16px;">⚙️ API · GitHub 설정</h3>
-    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Google AI Studio Key (gemini-3.5-flash-lite)</label>
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Google AI Studio API 키 1 (메인)</label>
     <input type="password" id="gemKeyInput" placeholder="AIza..." style="margin-bottom:10px;" />
-    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">One AI Key (무료 100회 백업)</label>
-    <input type="password" id="oneKeyInput" placeholder="선택 입력" style="margin-bottom:10px;" />
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Google AI Studio API 키 2 (백업 · 선택)</label>
+    <input type="password" id="gemKey2Input" placeholder="AIza... (없으면 비워 두세요)" style="margin-bottom:2px;" />
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">키 1이 한도 초과·오류일 때만 자동으로 이어서 씁니다. (키마다 4개 모델 자동 전환)</div>
     <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">GitHub Token (repo + delete_repo)</label>
     <input type="password" id="ghTokenInput" placeholder="ghp_..." style="margin-bottom:10px;" />
     <div class="btn-grid" style="margin-top:0;margin-bottom:10px;">
@@ -568,7 +569,7 @@
   <script>
     const $ = (id) => document.getElementById(id);
     const KEY_GEM = "vibe2_gemini_key";
-    const KEY_ONE = "vibe2_oneai_key";
+    const KEY_GEM2 = "vibe2_gemini_key2";
     const KEY_GH = "vibe2_gh_token";
     const KEY_MEMOS = "vibe2_memos";
     const KEY_CODE = "vibe2_html_code";
@@ -579,7 +580,6 @@
     const KEY_DIRTY = "vibe2_dirty";
     const KEY_DRAFTS = "vibe2_drafts";
 
-    let preferredEngine = "gemini";
     let refImages = []; // [{mimeType, dataUrl, base64}]
     let refLinks = []; // 만들기 탭 참고 링크
     let fixRefImages = []; // 수정 탭 참고 이미지 [{mimeType, dataUrl, base64}]
@@ -697,9 +697,11 @@
 
     function updateStatus() {
       const hasGem = !!(localStorage.getItem(KEY_GEM) || "").trim();
-      const hasOne = !!(localStorage.getItem(KEY_ONE) || "").trim();
-      $("apiBadge").textContent = (hasGem || hasOne) ? (hasGem ? "Gemini 3.5 연결됨" : "One AI 연결됨") : "⚙️ 키 입력 필요";
-      $("apiBadge").className = (hasGem || hasOne) ? "badge ok" : "badge";
+      const hasGem2 = !!(localStorage.getItem(KEY_GEM2) || "").trim();
+      $("apiBadge").textContent = hasGem
+        ? (hasGem2 ? "Gemini 키 2개 연결됨" : "Gemini 연결됨")
+        : (hasGem2 ? "Gemini 백업 키만 등록됨" : "⚙️ 키 입력 필요");
+      $("apiBadge").className = (hasGem || hasGem2) ? "badge ok" : "badge";
 
       const hasGh = !!(localStorage.getItem(KEY_GH) || "").trim();
       $("ghBadge").textContent = hasGh ? "GitHub 연결됨" : "토큰 미설정";
@@ -991,42 +993,31 @@
       throw lastGemErr || new Error("Gemini 호출 실패");
     }
 
+    // 키 1(메인) → 키 2(백업). 같은 키를 두 번 넣었으면 한 번만 쓴다
+    function gemKeys() {
+      const k1 = (localStorage.getItem(KEY_GEM) || "").trim();
+      const k2 = (localStorage.getItem(KEY_GEM2) || "").trim();
+      return [k1, k2].filter((k, i, arr) => k && arr.indexOf(k) === i);
+    }
+
+    // 키 1로 4모델을 모두 시도하고, 실패/429면 키 2로 4모델을 다시 시도한다
     async function callAi(prompt, images = []) {
-      const gemKey = (localStorage.getItem(KEY_GEM) || "").trim();
-      const oneKey = (localStorage.getItem(KEY_ONE) || "").trim();
-      const order = images.length ? ["gemini"] : (preferredEngine === "oneai" ? ["oneai", "gemini"] : ["gemini", "oneai"]);
-      let lastErr = null; // 제미나이 쪽 사유를 우선 보존한다
-      for (const eng of order) {
-        if (eng === "gemini" && gemKey) {
-          try {
-            return await callGemini(gemKey, prompt, images);
-          } catch (e) { if (!lastErr) lastErr = e; }
-        }
-        if (eng === "oneai" && oneKey) {
-          try {
-            const res = await fetchWithTimeout("https://api.oneaiapikey.com/v1/chat/completions", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "Authorization": `Bearer ${oneKey}` },
-              body: JSON.stringify({ model: "qwen3.8-27b-uncensored:free", temperature: 0.25, messages: [{ role: "user", content: prompt }] })
-            });
-            if (!res.ok) throw await apiError(res, "One AI");
-            const data = await res.json();
-            const txt = data?.choices?.[0]?.message?.content || "";
-            return stripCodeFence(txt);
-          } catch (e) {
-            // One AI는 CORS 허용 출처가 oneaiapikey.com뿐이라 브라우저 직접 호출이 막힌다.
-            // 사파리는 이것을 TypeError: Load failed로 던진다.
-            const err = (e instanceof TypeError || isNetworkError(e))
-              ? new Error("One AI는 브라우저(CORS) 제한으로 직접 호출이 안 돼요. Gemini 키를 사용해 주세요")
-              : e;
-            if (!lastErr) lastErr = err; // 제미나이 오류를 덮어쓰지 않는다
-          }
+      const keys = gemKeys();
+      if (!keys.length) { $("settingsDialog").showModal(); throw new Error("⚙️에서 Google AI Studio API 키를 먼저 저장해 주세요"); }
+      let lastErr = null;
+      for (let i = 0; i < keys.length; i++) {
+        try {
+          return await callGemini(keys[i], prompt, images);
+        } catch (e) {
+          lastErr = e;
+          // 기기 네트워크 자체가 끊긴 경우(Load failed)엔 다른 키로도 같으니 바로 멈춘다
+          if (i < keys.length - 1 && isNetworkError(e) && !isTimeoutErr(e)) break;
         }
       }
-      if (!gemKey && !oneKey) { $("settingsDialog").showModal(); throw new Error("⚙️에서 API 키를 먼저 저장해 주세요"); }
-      if (!lastErr) throw new Error(images.length && !gemKey ? "참고 이미지는 Gemini 키가 필요해요" : "AI 호출 실패");
       if (isTimeoutErr(lastErr)) throw new Error("⏱️ 응답 시간 초과(90초) · 잠시 후 다시 눌러 주세요");
       if (isNetworkError(lastErr)) throw new Error("네트워크/시간 초과(Load failed) · 잠시 후 다시 눌러 주세요");
+      if (!lastErr) throw new Error("AI 호출 실패");
+      if (keys.length > 1 && lastErr.message) throw new Error(`${lastErr.message} · 키 1·2 모두 실패`);
       throw lastErr;
     }
 
@@ -1462,14 +1453,14 @@
     $("closeGuideBtn").addEventListener("click", () => $("guideDialog").close());
     $("settingsBtn").addEventListener("click", () => {
       $("gemKeyInput").value = localStorage.getItem(KEY_GEM) || "";
-      $("oneKeyInput").value = localStorage.getItem(KEY_ONE) || "";
+      $("gemKey2Input").value = localStorage.getItem(KEY_GEM2) || "";
       $("ghTokenInput").value = localStorage.getItem(KEY_GH) || "";
       $("settingsDialog").showModal();
     });
     $("closeSettingsBtn").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettingsBtn").addEventListener("click", () => {
       localStorage.setItem(KEY_GEM, $("gemKeyInput").value.trim());
-      localStorage.setItem(KEY_ONE, $("oneKeyInput").value.trim());
+      localStorage.setItem(KEY_GEM2, $("gemKey2Input").value.trim());
       localStorage.setItem(KEY_GH, $("ghTokenInput").value.trim());
       $("settingsDialog").close();
       updateStatus();
@@ -1479,11 +1470,11 @@
     $("exportCfgBtn").addEventListener("click", async () => {
       const payload = {
         g: $("gemKeyInput").value.trim() || localStorage.getItem(KEY_GEM) || "",
-        o: $("oneKeyInput").value.trim() || localStorage.getItem(KEY_ONE) || "",
+        g2: $("gemKey2Input").value.trim() || localStorage.getItem(KEY_GEM2) || "",
         h: $("ghTokenInput").value.trim() || localStorage.getItem(KEY_GH) || ""
       };
       await navigator.clipboard.writeText("VIBE_CFG:" + btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
-      showToast("📤 키 3종 전체 복사 완료! 홈화면 앱에서 '한 번에 넣기' 누르세요");
+      showToast("📤 키 전체 복사 완료! 홈화면 앱에서 '한 번에 넣기' 누르세요");
     });
     $("importCfgBtn").addEventListener("click", async () => {
       try {
@@ -1491,11 +1482,12 @@
         if (!txt.startsWith("VIBE_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
         const cfg = JSON.parse(decodeURIComponent(escape(atob(txt.slice(9)))));
         if (cfg.g !== undefined) { $("gemKeyInput").value = cfg.g; localStorage.setItem(KEY_GEM, cfg.g); }
-        if (cfg.o !== undefined) { $("oneKeyInput").value = cfg.o; localStorage.setItem(KEY_ONE, cfg.o); }
+        // 구버전 설정의 One AI 키(o)는 조용히 무시한다
+        if (cfg.g2 !== undefined) { $("gemKey2Input").value = cfg.g2; localStorage.setItem(KEY_GEM2, cfg.g2); }
         if (cfg.h !== undefined) { $("ghTokenInput").value = cfg.h; localStorage.setItem(KEY_GH, cfg.h); }
         updateStatus();
         syncRepos(true);
-        showToast("✅ 키 3종 한 번에 불러오기 완료!");
+        showToast("✅ 키 한 번에 불러오기 완료!");
       } catch {
         showToast("클립보드 읽기 권한을 허용하거나 다시 복사해 주세요");
       }
@@ -1571,7 +1563,7 @@
         $("clearIdeaBtn").style.display = "grid";
         return;
       }
-      const hasKey = !!(localStorage.getItem(KEY_GEM) || localStorage.getItem(KEY_ONE) || "").trim();
+      const hasKey = gemKeys().length > 0;
       if (hasKey && ideaStep >= 2) {
         await fetchMoreAiIdeas();
         if (aiIdeaQueue.length > 0) {
