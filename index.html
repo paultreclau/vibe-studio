@@ -142,6 +142,29 @@
       color: #fff;
     }
 
+    /* 🔗 참고 링크 칩 */
+    .ref-link-panel { display: none; margin-top: 9px; }
+    .ref-link-panel.open { display: block; }
+    .ref-link-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ref-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      max-width: 100%; min-width: 0;
+      background: rgba(10,132,255,0.14);
+      border: 1px solid rgba(10,132,255,0.35);
+      border-radius: 999px; padding: 5px 6px 5px 10px;
+      font-size: 11.5px; font-weight: 600; color: #dbeafe;
+    }
+    .ref-chip .ref-chip-txt {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px;
+    }
+    .ref-chip button {
+      flex-shrink: 0; width: 17px; height: 17px; border-radius: 999px;
+      border: none; background: rgba(255,255,255,0.12); color: #fff;
+      font-size: 10px; line-height: 1; cursor: pointer; padding: 0;
+      display: grid; place-items: center;
+    }
+    .ref-empty { font-size: 11.5px; color: var(--muted); padding: 2px 0; }
+
     .btn {
       width: 100%; height: 44px; padding: 0 14px;
       border-radius: 14px; border: 1px solid var(--border);
@@ -318,11 +341,19 @@
           <textarea id="ideaInput" style="padding-right:30px;" placeholder="만들고 싶은 앱을 편하게 적어 보세요"></textarea>
           <div id="imgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
           <div class="engine-row">
-            <div class="engine-chips">
+            <div class="engine-chips" style="flex-wrap:wrap;">
               <label class="chip" style="cursor:pointer;">🖼️ 참고이미지 첨부<input type="file" id="refImgInput" accept="image/*" multiple style="display:none;" /></label>
+              <button type="button" class="chip" id="toggleRefLinkBtn">🔗 참고 링크</button>
               <button type="button" class="chip" id="shuffleIdeaBtn">🎲 다른 예시</button>
             </div>
             <span style="font-size:11px;color:var(--muted);">자동 최적화</span>
+          </div>
+          <div class="ref-link-panel" id="refLinkPanel">
+            <div class="add-row">
+              <input type="text" id="refLinkInput" placeholder="참고할 사이트 주소 (https://)" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" />
+              <button type="button" class="btn primary" id="addRefLinkBtn" style="height:auto;font-size:13px;">추가</button>
+            </div>
+            <div class="ref-link-list" id="refLinkChips"></div>
           </div>
         </div>
         <div class="stack">
@@ -364,6 +395,22 @@
           <button class="btn primary" id="addMemoBtn">추가</button>
         </div>
         <div class="memo-list" id="memoList"></div>
+
+        <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+          <div class="engine-chips" style="flex-wrap:wrap;">
+            <button type="button" class="chip" id="toggleFixRefLinkBtn">🔗 참고 링크</button>
+            <label class="chip" style="cursor:pointer;">🖼️ 참고 이미지<input type="file" id="fixRefImgInput" accept="image/*" multiple style="display:none;" /></label>
+          </div>
+          <div class="ref-link-panel" id="fixRefLinkPanel">
+            <div class="add-row">
+              <input type="text" id="fixRefLinkInput" placeholder="참고할 사이트 주소 (https://)" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" />
+              <button type="button" class="btn primary" id="fixAddRefLinkBtn" style="height:auto;font-size:13px;">추가</button>
+            </div>
+            <div class="ref-link-list" id="fixRefLinkChips"></div>
+          </div>
+          <div id="fixImgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
+        </div>
+
         <div class="stack">
           <button class="btn purple" id="applyFixAiBtn">✦ AI로 코드 바로 고치기</button>
           <button class="btn" id="undoFixBtn" disabled>↩️ 수정 전 코드로 되돌리기</button>
@@ -534,6 +581,9 @@
 
     let preferredEngine = "gemini";
     let refImages = []; // [{mimeType, dataUrl, base64}]
+    let refLinks = []; // 만들기 탭 참고 링크
+    let fixRefImages = []; // 수정 탭 참고 이미지 [{mimeType, dataUrl, base64}]
+    let fixRefLinks = []; // 수정 탭 참고 링크
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let prevHtml = localStorage.getItem(KEY_PREV) || "";
     let isDirty = localStorage.getItem(KEY_DIRTY) === "1";
@@ -741,6 +791,139 @@
       showToast(`참고 이미지 ${refImages.length}장 첨부됨`);
     });
 
+    // ── 🔗 참고 링크 (만들기·수정 탭 공통) ──────────────────────────
+    const MAX_REF_LINKS = 5;
+
+    function normalizeRefUrl(raw) {
+      let s = String(raw || "").trim();
+      if (!s) return "";
+      if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+      try {
+        const u = new URL(s);
+        if (!u.hostname || !u.hostname.includes(".")) return "";
+        return u.href;
+      } catch { return ""; }
+    }
+    function shortRefLabel(u) {
+      try {
+        const h = new URL(u);
+        const p = (h.hostname + h.pathname).replace(/^www\./, "").replace(/\/$/, "");
+        return p.length > 42 ? p.slice(0, 42) + "…" : p;
+      } catch { return u; }
+    }
+    function renderRefLinkList(boxId, list, delAttr) {
+      const box = $(boxId);
+      if (!box) return;
+      box.innerHTML = list.length
+        ? list.map((u, i) => `
+            <span class="ref-chip">
+              <span class="ref-chip-txt">🔗 ${shortRefLabel(u).replace(/</g, "&lt;")}</span>
+              <button type="button" data-${delAttr}="${i}" title="삭제">✕</button>
+            </span>
+          `).join("")
+        : `<span class="ref-empty">아직 참고 링크가 없어요</span>`;
+    }
+    function pushRefLink(raw, list, render, limit = MAX_REF_LINKS) {
+      const url = normalizeRefUrl(raw);
+      if (!url) { showToast("주소 형식이 아니에요 · 예: example.com/page"); return false; }
+      if (list.includes(url)) { showToast("이미 넣은 링크예요"); return false; }
+      if (list.length >= limit) { showToast(`참고 링크는 ${limit}개까지 넣을 수 있어요`); return false; }
+      list.push(url);
+      render();
+      return true;
+    }
+    function refLinkPromptBlock(list) {
+      if (!list.length) return "";
+      return `\n\n[참고 링크]\n${list.map(u => `- ${u}`).join("\n")}\n위 참고 링크 사이트의 레이아웃·화면 구성·기능·분위기를 이 앱에 맞게 참고해 재해석하라. (링크를 그대로 복제하지 말 것)`;
+    }
+
+    // 만들기 탭
+    function renderCreateRefLinks() {
+      renderRefLinkList("refLinkChips", refLinks, "ref-link-del");
+      const btn = $("toggleRefLinkBtn");
+      btn.textContent = refLinks.length ? `🔗 참고 링크 ${refLinks.length}` : "🔗 참고 링크";
+      btn.classList.toggle("on", refLinks.length > 0 || $("refLinkPanel").classList.contains("open"));
+    }
+    $("toggleRefLinkBtn").addEventListener("click", () => {
+      const panel = $("refLinkPanel");
+      const open = !panel.classList.contains("open");
+      panel.classList.toggle("open", open);
+      renderCreateRefLinks();
+      if (open) setTimeout(() => { try { $("refLinkInput").focus(); } catch {} }, 60);
+    });
+    $("addRefLinkBtn").addEventListener("click", () => {
+      if (pushRefLink($("refLinkInput").value, refLinks, renderCreateRefLinks)) {
+        $("refLinkInput").value = "";
+        showToast(`🔗 참고 링크 ${refLinks.length}개`);
+      }
+    });
+    $("refLinkInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("addRefLinkBtn").click(); } });
+    $("refLinkChips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ref-link-del]");
+      if (!b) return;
+      refLinks.splice(Number(b.dataset.refLinkDel), 1);
+      renderCreateRefLinks();
+    });
+
+    // 수정 탭
+    function renderFixRefLinks() {
+      renderRefLinkList("fixRefLinkChips", fixRefLinks, "fix-ref-link-del");
+      const btn = $("toggleFixRefLinkBtn");
+      btn.textContent = fixRefLinks.length ? `🔗 참고 링크 ${fixRefLinks.length}` : "🔗 참고 링크";
+      btn.classList.toggle("on", fixRefLinks.length > 0 || $("fixRefLinkPanel").classList.contains("open"));
+    }
+    $("toggleFixRefLinkBtn").addEventListener("click", () => {
+      const panel = $("fixRefLinkPanel");
+      const open = !panel.classList.contains("open");
+      panel.classList.toggle("open", open);
+      renderFixRefLinks();
+      if (open) setTimeout(() => { try { $("fixRefLinkInput").focus(); } catch {} }, 60);
+    });
+    $("fixAddRefLinkBtn").addEventListener("click", () => {
+      if (pushRefLink($("fixRefLinkInput").value, fixRefLinks, renderFixRefLinks)) {
+        $("fixRefLinkInput").value = "";
+        showToast(`🔗 참고 링크 ${fixRefLinks.length}개`);
+      }
+    });
+    $("fixRefLinkInput").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("fixAddRefLinkBtn").click(); } });
+    $("fixRefLinkChips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fix-ref-link-del]");
+      if (!b) return;
+      fixRefLinks.splice(Number(b.dataset.fixRefLinkDel), 1);
+      renderFixRefLinks();
+    });
+
+    function renderFixRefImages() {
+      const row = $("fixImgPreviewRow");
+      if (!fixRefImages.length) { row.style.display = "none"; row.innerHTML = ""; return; }
+      row.style.display = "flex";
+      row.innerHTML = fixRefImages.map((img, i) => `
+        <div style="position:relative;width:54px;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--border);">
+          <img src="${img.dataUrl}" style="width:100%;height:100%;object-fit:cover;" />
+          <button type="button" data-fix-img-del="${i}" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:99px;border:none;background:rgba(0,0,0,0.75);color:#fff;font-size:11px;cursor:pointer;padding:0;">✕</button>
+        </div>
+      `).join("");
+    }
+    $("fixImgPreviewRow").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fix-img-del]");
+      if (!b) return;
+      fixRefImages.splice(Number(b.dataset.fixImgDel), 1);
+      renderFixRefImages();
+    });
+    $("fixRefImgInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      for (const f of files) {
+        const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+        const [meta, b64] = String(dataUrl).split(",");
+        const mimeType = (meta.match(/data:(.*?);/) || [])[1] || "image/jpeg";
+        fixRefImages.push({ mimeType, dataUrl, base64: b64 });
+      }
+      fixRefImages = fixRefImages.slice(0, 3);
+      renderFixRefImages();
+      e.target.value = "";
+      showToast(`참고 이미지 ${fixRefImages.length}장 첨부됨`);
+    });
+
     const GEM_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash"];
     const AI_TIMEOUT_MS = 90000;
 
@@ -869,7 +1052,8 @@
       }
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
-        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}\n\n요청: ${idea}`, refImages);
+        const refLinkNote = refLinkPromptBlock(refLinks);
+        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}${refLinkNote}\n\n요청: ${idea}`, refImages);
         if (!isCompleteHtml(html)) {
           alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
           restoreRepoIfNewAppFailed(prevRepoBeforeNew);
@@ -901,12 +1085,17 @@
 
     $("applyFixAiBtn").addEventListener("click", async () => {
       if (!currentHtml) { showToast("먼저 코드를 만들거나 불러오세요"); return; }
-      if (!memos.length) { showToast("수정 메모를 1개 이상 추가해 주세요"); return; }
+      const hasFixRefs = fixRefLinks.length > 0 || fixRefImages.length > 0;
+      if (!memos.length && !hasFixRefs) { showToast("수정 메모나 참고 링크·이미지를 1개 이상 넣어 주세요"); return; }
       $("applyFixAiBtn").disabled = true;
       $("applyFixAiBtn").textContent = "⏳ 수정 반영 중...";
       try {
-        const fixes = memos.map((m, i) => `${i + 1}. ${m}`).join("\n");
-        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지).\n\n[수정사항]\n${fixes}\n\n[기존 HTML]\n${currentHtml}`);
+        const fixes = memos.length
+          ? memos.map((m, i) => `${i + 1}. ${m}`).join("\n")
+          : "(메모 없음 · 아래 참고 링크·참고 이미지를 기준으로 화면과 기능을 고쳐라)";
+        const fixRefLinkNote = refLinkPromptBlock(fixRefLinks);
+        const fixRefImgNote = fixRefImages.length ? "\n\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
+        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n[수정사항]\n${fixes}${fixRefLinkNote}${fixRefImgNote}\n\n[기존 HTML]\n${currentHtml}`, fixRefImages);
         if (!isCompleteHtml(html)) {
           alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
           showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
@@ -915,6 +1104,12 @@
         setCode(html, true);
         memos = [];
         renderMemos();
+        fixRefImages = [];
+        renderFixRefImages();
+        fixRefLinks = [];
+        renderFixRefLinks();
+        $("fixRefLinkPanel").classList.remove("open");
+        renderFixRefLinks();
         showToast("✅ 수정 완료! 미리보기로 확인해 보세요");
       } catch (e) {
         showToast(e.message || "수정 실패");
@@ -1243,12 +1438,18 @@
     $("resetDraftBtn").addEventListener("click", () => {
       saveCurrentToDrafts();
       currentHtml = ""; prevHtml = ""; isDirty = false; memos = [];
+      refLinks = [];
+      fixRefLinks = [];
+      fixRefImages = [];
       localStorage.removeItem(KEY_CODE); localStorage.removeItem(KEY_PREV);
       localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
       localStorage.removeItem(KEY_IDEA); localStorage.removeItem(KEY_MEMOS);
       $("repoNameInput").value = "";
       setRandomIdea(false);
       renderMemos();
+      renderCreateRefLinks();
+      renderFixRefLinks();
+      renderFixRefImages();
       updateStatus();
       showToast("🧹 새 작업으로 초기화했어요");
     });
@@ -1436,6 +1637,9 @@
     renderMemos();
     renderDrafts();
     renderMyApps();
+    renderCreateRefLinks();
+    renderFixRefLinks();
+    renderFixRefImages();
     updateStatus();
     syncRepos(true);
   </script>
