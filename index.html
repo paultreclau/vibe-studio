@@ -1021,6 +1021,13 @@
       throw lastErr;
     }
 
+    // 🎨 Anthropic frontend-design 스킬의 핵심 디자인 규칙 — 생성·수정 프롬프트에 함께 넣는다
+    const DESIGN_RULES = `[디자인 규칙 (frontend-design)]
+- 주제 맞춤 설계: 이 앱의 주제·쓰는 사람·주된 용도를 먼저 정하고, OLED 다크·애플 리퀴드 글래스 기본값을 유지한 채로 4~6개 색상값(hex)·서체 역할·레이아웃을 머릿속으로 먼저 설계한 뒤 코드를 써라. 그 설계가 이 앱이 아니어도 똑같이 나올 뻔한 기본값이면 고쳐서 다시 정하고 나서 작성하라. 요청이 특정 분위기(밝은 종이색 등)를 지정하면 그 말이 우선한다.
+- AI 티 나는 템플릿 금지: 요청에 근거 없이 크림색 배경+테라코타 강조색을 쓰지 말고, 모든 내용을 똑같은 둥근 카드+같은 그림자로 잘라 담지 말라(위계에 따라 테두리·구분선·여백으로 나눠라). 제목 위 영문 대문자 라벨(eyebrow)과 'A · B · C'식 가운뎃점 나열을 피하고, 01/02/03 번호는 실제 순서(단계·타임라인)일 때만 쓴다. 화면마다 섹션·카드가 떠오르는 등장 애니메이션을 흩뿌리지 말라.
+- 과감함은 한 곳에만: 기억에 남는 포인트 요소는 딱 하나만 두고 나머지는 조용하고 절제되게 하라. 요청에 필요 없는 장식·배지·구분선은 덜어내라.
+- 본문 가독성: 한글 본문은 16px 이상, 한 줄은 80자 미만(모바일에선 그보다 짧게), 충분한 여백과 대비를 지켜라. 모션은 사용자가 조작해 무엇이 바뀌었는지 보여줄 때만 절제해 써라.`;
+
     function isCompleteHtml(html) {
       return /<\/body\s*>/i.test(html || "") && /<\/html\s*>/i.test(html || "");
     }
@@ -1044,7 +1051,7 @@
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
         const refLinkNote = refLinkPromptBlock(refLinks);
-        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. 코드블록 없이 순수 HTML만 출력하라.${refNote}${refLinkNote}\n\n요청: ${idea}`, refImages);
+        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. ${DESIGN_RULES} 코드블록 없이 순수 HTML만 출력하라.${refNote}${refLinkNote}\n\n요청: ${idea}`, refImages);
         if (!isCompleteHtml(html)) {
           alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
           restoreRepoIfNewAppFailed(prevRepoBeforeNew);
@@ -1086,7 +1093,7 @@
           : "(메모 없음 · 아래 참고 링크·참고 이미지를 기준으로 화면과 기능을 고쳐라)";
         const fixRefLinkNote = refLinkPromptBlock(fixRefLinks);
         const fixRefImgNote = fixRefImages.length ? "\n\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
-        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n[수정사항]\n${fixes}${fixRefLinkNote}${fixRefImgNote}\n\n[기존 HTML]\n${currentHtml}`, fixRefImages);
+        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n${DESIGN_RULES}\n(위 디자인 규칙은 새로 만들거나 다시 그리는 화면에만 적용하고, 요청하지 않은 기존 화면·색·기능은 그대로 둔다.)\n\n[수정사항]\n${fixes}${fixRefLinkNote}${fixRefImgNote}\n\n[기존 HTML]\n${currentHtml}`, fixRefImages);
         if (!isCompleteHtml(html)) {
           alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
           showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
