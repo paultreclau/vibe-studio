@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>vibe-studio 390px 검증 (임시)</title>
+<style>
+  body { font: 14px/1.6 -apple-system, "Apple SD Gothic Neo", monospace; margin: 0; padding: 12px; background: #111; color: #eee; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 0; }
+  .ok { color: #6ee7a8; } .bad { color: #ff8080; }
+</style>
+</head>
+<body>
+<pre id="out">running…</pre>
+<iframe id="f" width="390" height="844" style="width:390px;height:844px;border:1px solid #333;position:fixed;left:-9999px;top:0"></iframe>
+<script>
+(async function () {
+  const out = document.getElementById('out');
+  const log = [];
+  const mark = (ok, name, extra) => log.push((ok ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + extra : ''));
+  try {
+    const res = await fetch('../index.html?probe=' + Date.now(), { cache: 'no-store' });
+    const html = await res.text();
+    log.push('served bytes: ' + html.length);
+    mark(html.includes('[디자인 규칙 (frontend-design)]'), 'served HTML에 디자인 규칙 블록 포함');
+    mark(html.includes('주제 맞춤 설계') && html.includes('AI 티 나는 템플릿 금지') && html.includes('과감함은 한 곳에만') && html.includes('본문 가독성'), '4개 핵심 규칙 문구 존재');
+    mark(html.includes('${DESIGN_RULES}'), '생성·수정 프롬프트에서 DESIGN_RULES 보간');
+
+    // 로드 전에 오류 수집기를 심어 srcdoc으로 390px 프레임에 띄운다
+    const hook = '<script>window.__errs=[];window.addEventListener("error",function(e){window.__errs.push(String(e.message))});window.addEventListener("unhandledrejection",function(e){window.__errs.push("rejection:"+String(e.reason))});<\/script>';
+    const marked = html.replace('<head>', '<head>' + hook);
+    const f = document.getElementById('f');
+    const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+    f.srcdoc = marked;
+    await loaded;
+    await new Promise((r) => setTimeout(r, 1200));
+
+    const w = f.contentWindow, d = f.contentDocument;
+    const errs = (w.__errs || []).slice();
+    mark(errs.length === 0, '390px 프레임 JS 오류 0건', errs.join(' | ') || '0');
+
+    mark(w.innerWidth === 390, 'iframe 폭 390px', w.innerWidth);
+    const sw = d.documentElement.scrollWidth;
+    mark(sw <= 391, '가로 넘침 없음(scrollWidth<=391)', sw);
+
+    const need = ['ideaInput', 'genCodeBtn', 'applyFixAiBtn', 'repoNameInput', 'settingsDialog', 'guideDialog', 'reloadBtn', 'settingsBtn', 'fixAppChips', 'toggleRefLinkBtn', 'fixRefImgInput', 'previewFrame'];
+    const missing = need.filter((id) => !d.getElementById(id));
+    mark(missing.length === 0, '핵심 요소 존재', missing.length ? missing.join(',') : need.length + '개');
+
+    const fns = ['switchTab', 'showToast', 'renderMyApps', 'updateStatus', 'callAi', 'isCompleteHtml'];
+    const nofn = fns.filter((n) => typeof w[n] !== 'function');
+    mark(nofn.length === 0, '핵심 함수 정의됨', nofn.length ? nofn.join(',') : fns.length + '개');
+
+    // 탭 전환 (실제 클릭 이벤트로)
+    for (const t of ['fix', 'deploy', 'create']) {
+      const btn = d.querySelector('.tab-btn[data-tab="' + t + '"]');
+      if (!btn) { mark(false, '탭 버튼 찾기 ' + t); continue; }
+      btn.click();
+      await new Promise((r) => setTimeout(r, 250));
+      const pane = d.getElementById('pane-' + t);
+      const active = !!(pane && pane.classList.contains('active') && btn.classList.contains('active'));
+      mark(active, '탭 전환 ' + t, pane ? pane.className : 'no pane');
+    }
+
+    // 가이드 / 설정 다이얼로그 열기
+    const gBtn = d.getElementById('guideBtn');
+    if (gBtn) { gBtn.click(); await new Promise((r) => setTimeout(r, 250)); mark(d.getElementById('guideDialog').open, '📖 가이드 다이얼로그 열림'); d.getElementById('guideDialog').close(); }
+    else mark(false, '📖 가이드 버튼 없음');
+    const sBtn = d.getElementById('settingsBtn');
+    if (sBtn) { sBtn.click(); await new Promise((r) => setTimeout(r, 250)); mark(d.getElementById('settingsDialog').open, '⚙️ 설정 다이얼로그 열림'); d.getElementById('settingsDialog').close(); }
+    // 🎲 다른 예시
+    const exBtn = d.getElementById('shuffleIdeaBtn');
+    const before = d.getElementById('ideaInput').value;
+    if (exBtn) { exBtn.click(); await new Promise((r) => setTimeout(r, 300)); mark(d.getElementById('ideaInput').value !== before && d.getElementById('ideaInput').value.length > 0, '🎲 다른 예시 동작'); }
+    else mark(false, '🎲 예시 버튼 없음');
+    // 참고 링크 패널 토글
+    const rl = d.getElementById('toggleRefLinkBtn');
+    if (rl) { rl.click(); await new Promise((r) => setTimeout(r, 200)); mark(d.getElementById('refLinkPanel').classList.contains('open'), '🔗 참고 링크 패널 열림'); rl.click(); }
+
+    const after = (w.__errs || []).slice();
+    mark(after.length === errs.length, '상호작용 후에도 오류 없음', '누적 ' + after.length + '건' + (after.length ? ' · ' + after.join(' | ') : ''));
+
+    out.innerHTML = log.map((l) => l.startsWith('PASS') ? '<span class="ok">' + l + '</span>' : (l.startsWith('FAIL') ? '<span class="bad">' + l + '</span>' : l)).join('\n');
+    document.title = log.filter((l) => l.startsWith('FAIL')).length ? 'FAIL' : 'ALL PASS';
+  } catch (e) {
+    log.push('HARNESS ERROR: ' + (e && e.message));
+    out.textContent = log.join('\n');
+    document.title = 'HARNESS FAIL';
+  }
+})();
+</script>
+</body>
+</html>
