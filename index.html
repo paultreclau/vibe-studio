@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-title" content="Vibe Studio" />
   <meta name="theme-color" content="#05060a" />
   <title>Vibe Studio Pro</title>
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=5" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=6" />
   <style>
     :root {
       --bg: #05060a;
@@ -193,6 +193,60 @@
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .stack { display: grid; gap: 8px; margin-top: 12px; }
 
+    /* 🤖 생성 모드 (자동 · 1단 · 2단) */
+    .gen-mode-wrap { margin-top: 10px; }
+    .gen-mode-seg {
+      display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 4px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px;
+    }
+    .gen-mode-btn {
+      border: 1px solid transparent; background: transparent; color: var(--sub);
+      border-radius: 999px; padding: 7px 4px;
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .gen-mode-btn.on {
+      background: rgba(139,92,246,0.24);
+      border-color: rgba(139,92,246,0.6); color: #fff;
+    }
+    .gen-mode-btn:active { opacity: 0.85; }
+    .mode-predict { margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.45; padding: 0 2px; }
+    .gen-status {
+      display: none; margin-top: 8px;
+      font-size: 12px; font-weight: 600; color: #dbeafe; line-height: 1.5;
+      background: rgba(10,132,255,0.1); border: 1px solid rgba(10,132,255,0.3);
+      border-radius: 10px; padding: 8px 10px; white-space: pre-line;
+    }
+    .gen-status[data-mode="2"] { color: #ede9fe; background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.38); }
+    .gen-status[data-stage="fallback"] { color: #fde68a; background: rgba(255,159,10,0.1); border-color: rgba(255,159,10,0.35); }
+    .gen-error-card {
+      display: none; margin-top: 8px;
+      font-size: 12.5px; line-height: 1.55; color: #ffd7d3;
+      background: rgba(255,69,58,0.1); border: 1px solid rgba(255,69,58,0.35);
+      border-radius: 12px; padding: 10px 11px;
+    }
+    .gen-error-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+    .gen-error-actions .btn { height: 36px; font-size: 12px; padding: 0 6px; }
+    .spec-box {
+      display: none; margin-top: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 11px;
+    }
+    .spec-box summary {
+      font-size: 12px; font-weight: 700; color: var(--sub); cursor: pointer;
+      list-style: none;
+    }
+    .spec-box summary::-webkit-details-marker { display: none; }
+    .spec-box summary::after { content: " ▾"; color: var(--muted); }
+    .spec-box[open] summary::after { content: " ▴"; }
+    .spec-box pre {
+      margin: 8px 0 0; white-space: pre-wrap; word-break: break-word;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px; line-height: 1.5; color: var(--text);
+      max-height: 220px; overflow-y: auto;
+    }
+
     /* 🚀 배포 대상 선택 (GitHub Pages ↔ Vercel) */
     .deploy-seg {
       display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
@@ -374,9 +428,30 @@
             <div class="ref-link-list" id="refLinkChips"></div>
           </div>
         </div>
+        <div class="gen-mode-wrap">
+          <div class="gen-mode-seg" role="group" aria-label="생성 모드">
+            <button type="button" class="gen-mode-btn" data-gen-mode="auto">🤖 자동(추천)</button>
+            <button type="button" class="gen-mode-btn" data-gen-mode="1">⚡ 1단</button>
+            <button type="button" class="gen-mode-btn" data-gen-mode="2">🧠 2단</button>
+          </div>
+          <div class="mode-predict" id="modePredictLabel"></div>
+        </div>
         <div class="stack">
           <button class="btn primary" id="genCodeBtn">✦ 코드 바로 만들기</button>
         </div>
+        <div class="gen-status" id="genStatus"></div>
+        <div class="gen-error-card" id="genErrorBox">
+          <div id="genErrorMsg"></div>
+          <div class="gen-error-actions">
+            <button type="button" class="btn" id="copyDesignSpecBtn">📋 1단계 설계서 복사</button>
+            <button type="button" class="btn" id="retryFastBtn">⚡ 1단으로 다시 시도</button>
+          </div>
+        </div>
+        <details class="spec-box" id="designSpecBox">
+          <summary id="designSpecSummary">🧠 1단계 설계서</summary>
+          <pre id="designSpecText"></pre>
+          <button type="button" class="btn" id="copyDesignSpecBtn2" style="height:34px;font-size:12px;margin-top:6px;">📋 1단계 설계서 복사</button>
+        </details>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px;">
           <button class="btn" id="undoBtn" disabled style="font-size:12.5px;padding:0 6px;">↩️ 되돌리기</button>
           <button class="btn" id="importHtmlBtn" style="font-size:12.5px;padding:0 6px;">📥 외부HTML</button>
@@ -429,11 +504,32 @@
           <div id="fixImgPreviewRow" style="display:none;gap:8px;flex-wrap:wrap;margin-top:8px;"></div>
         </div>
 
+        <div class="gen-mode-wrap">
+          <div class="gen-mode-seg" role="group" aria-label="수정 모드">
+            <button type="button" class="gen-mode-btn" data-gen-mode="auto">🤖 자동(추천)</button>
+            <button type="button" class="gen-mode-btn" data-gen-mode="1">⚡ 1단</button>
+            <button type="button" class="gen-mode-btn" data-gen-mode="2">🧠 2단</button>
+          </div>
+          <div class="mode-predict" id="fixModePredictLabel"></div>
+        </div>
         <div class="stack">
           <button class="btn purple" id="applyFixAiBtn">✦ AI로 코드 바로 고치기</button>
           <button class="btn" id="undoFixBtn" disabled>↩️ 수정 전 코드로 되돌리기</button>
           <button class="btn" id="copyFixesBtn">📦 수정요청서 복사 (피클·Lovable)</button>
         </div>
+        <div class="gen-status" id="fixGenStatus"></div>
+        <div class="gen-error-card" id="fixErrorBox">
+          <div id="fixErrorMsg"></div>
+          <div class="gen-error-actions">
+            <button type="button" class="btn" id="fixCopyDesignSpecBtn">📋 1단계 설계서 복사</button>
+            <button type="button" class="btn" id="fixRetryFastBtn">⚡ 1단으로 다시 시도</button>
+          </div>
+        </div>
+        <details class="spec-box" id="fixDesignSpecBox">
+          <summary id="fixDesignSpecSummary">🧠 1단계 설계서</summary>
+          <pre id="fixDesignSpecText"></pre>
+          <button type="button" class="btn" id="fixCopyDesignSpecBtn2" style="height:34px;font-size:12px;margin-top:6px;">📋 1단계 설계서 복사</button>
+        </details>
       </div>
 
       <div class="card">
@@ -522,7 +618,8 @@
         • GitHub 토큰(<a href="https://github.com/settings/tokens/new?scopes=repo,delete_repo&description=Vibe-Studio" target="_blank" style="color:var(--blue);">발급 ↗</a>)
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
-        <b style="color:var(--green);">1. 만들기 탭</b> — 원하는 앱 적고 <b>✦ 코드 바로 만들기</b> (화면 꼬이면 <b>↩️ 되돌리기</b>)
+        <b style="color:var(--green);">1. 만들기 탭</b> — 원하는 앱 적고 <b>✦ 코드 바로 만들기</b> (화면 꼬이면 <b>↩️ 되돌리기</b>)<br>
+        • <b>🤖 자동(추천)</b>은 단순 요청이면 ⚡ 1단, 복잡한 요청이면 🧠 2단(1단계 설계서 → 2단계 구현)으로 알아서 고릅니다. 2단계가 실패하면 <b>📋 1단계 설계서 복사</b>로 다른 AI에 이어서 맡길 수 있어요.
       </div>
       <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px;">
         <b style="color:var(--orange);">2. 수정 탭</b> — <b>📱 미리보기</b>로 눌러보고 <b>🛠️ 수정 메모</b> 모아서 <b>✦ AI로 코드 바로 고치기</b>
@@ -609,6 +706,8 @@
     const KEY_DRAFTS = "vibe2_drafts";
     const KEY_DEPLOY_TARGET = "vibe2_deploy_target";
     const KEY_VERCEL = "vibe2_vercel_token";
+    const KEY_GEN_MODE = "vibe2_gen_mode";
+    const KEY_LAST_SPEC = "vibe2_last_design_spec";
 
     // 🚀 배포 대상: 기본은 GitHub Pages, 필요하면 Vercel로 한 번에 전환
     function getDeployTarget() {
@@ -635,6 +734,9 @@
     let refLinks = []; // 만들기 탭 참고 링크
     let fixRefImages = []; // 수정 탭 참고 이미지 [{mimeType, dataUrl, base64}]
     let fixRefLinks = []; // 수정 탭 참고 링크
+    let genMode = ["auto", "1", "2"].includes(localStorage.getItem(KEY_GEN_MODE) || "") ? localStorage.getItem(KEY_GEN_MODE) : "auto";
+    let createDesignSpec = "";
+    let fixDesignSpec = "";
     let currentHtml = localStorage.getItem(KEY_CODE) || "";
     let prevHtml = localStorage.getItem(KEY_PREV) || "";
     let isDirty = localStorage.getItem(KEY_DIRTY) === "1";
@@ -660,6 +762,159 @@
       // 긴 오류 안내는 읽을 시간을 조금 더 준다
       showToast._t = setTimeout(() => t.classList.remove("show"), 2000 + Math.min(2500, String(msg || "").length * 25));
     }
+
+    // ── 🤖 생성 모드: 자동(복잡도 판정) · ⚡ 1단 · 🧠 2단 ─────────────
+    const COMPLEX_FEATURES = [
+      { re: /저장|localStorage|로컬\s*스토리지/i, w: 1, label: "저장/데이터" },
+      { re: /백엔드|서버|API|데이터베이스|\bDB\b|로그인|회원가입|계정|인증/i, w: 1.5, label: "백엔드/계정" },
+      { re: /차트|그래프|통계|시각화|분석|리포트/i, w: 1, label: "차트/통계" },
+      { re: /달력|캘린더|일정|스케줄/i, w: 1, label: "달력" },
+      { re: /필터|검색|정렬|태그|카테고리/i, w: 1, label: "필터/검색" },
+      { re: /탭|페이지|화면\s*전환|마법사|단계별/i, w: 1.5, label: "탭/화면" },
+      { re: /대시보드|관리|현황|요약\s*보드/i, w: 1, label: "대시보드/관리" },
+      { re: /리뉴얼|개편|갈아엎|다시\s*설계|전면\s*수정/i, w: 2, label: "리뉴얼" },
+      { re: /동기화|알림|리마인더|공유|업로드|이미지\s*편집|음성|카메라|지도|위치|결제|반복|다중/i, w: 1, label: "확장 기능" }
+    ];
+    const COMPLEX_MODE_THRESHOLD = 4;
+
+    function judgeGenMode(text, opts = {}) {
+      const raw = String(text || "").trim();
+      let score = 0;
+      const reasons = [];
+      if (raw.length >= 320) { score += 3; reasons.push("요청이 김"); }
+      else if (raw.length >= 180) { score += 2; reasons.push("요청이 김"); }
+      else if (raw.length >= 90) { score += 1; reasons.push("요청이 김"); }
+      const sentences = raw.split(/[.!?。\n]+|\s*(?:그리고|또한|그\s*다음)\s*/g).map(s => s.trim()).filter(s => s.length >= 2);
+      if (sentences.length >= 4) { score += 2; reasons.push("요구가 여러 문장"); }
+      else if (sentences.length >= 2) { score += 1; reasons.push("요구가 여러 문장"); }
+      const matched = [];
+      for (const f of COMPLEX_FEATURES) { if (f.re.test(raw)) { score += f.w; matched.push(f.label); } }
+      if (matched.length) reasons.push(matched.slice(0, 4).join("·"));
+      if (opts.isEdit) {
+        score += 1;
+        reasons.push("기존 코드 수정");
+        const lines = Number(opts.codeLines) || 0;
+        if (lines >= 350) { score += 1; reasons.push("코드가 큼"); }
+      }
+      const mode = score >= COMPLEX_MODE_THRESHOLD ? "2" : "1";
+      return { mode, score, reasons };
+    }
+
+    function resolveGenMode(text, opts = {}) {
+      if (genMode === "1" || genMode === "2") return { mode: genMode, auto: false, score: 0, reasons: [] };
+      const j = judgeGenMode(text, opts);
+      return { mode: j.mode, auto: true, score: j.score, reasons: j.reasons };
+    }
+
+    function updateModePrediction() {
+      const createEl = $("modePredictLabel");
+      if (createEl) {
+        const text = ($("ideaInput").value || "").trim();
+        if (!text) createEl.textContent = "요청을 적으면 ⚡ 1단·🧠 2단을 자동으로 판단해요";
+        else if (genMode === "auto") {
+          const j = judgeGenMode(text, { isEdit: false, codeLines: 0 });
+          createEl.textContent = `자동 판정 예상: ${j.mode === "2" ? "🧠 2단 (설계 → 구현)" : "⚡ 1단 (빠른 생성)"}` + (j.reasons.length ? ` · ${j.reasons.slice(0, 3).join(" / ")}` : "");
+        } else {
+          createEl.textContent = genMode === "2" ? "선택한 모드: 🧠 2단 (설계 → 구현)" : "선택한 모드: ⚡ 1단 (빠른 생성)";
+        }
+      }
+      const fixEl = $("fixModePredictLabel");
+      if (fixEl) {
+        const fixText = memos.join(" ");
+        if (!currentHtml) fixEl.textContent = "수정할 코드를 먼저 만들거나 불러오세요";
+        else if (genMode !== "auto") fixEl.textContent = genMode === "2" ? "선택한 모드: 🧠 2단 (설계 → 수정)" : "선택한 모드: ⚡ 1단 (빠른 수정)";
+        else if (!fixText.trim()) fixEl.textContent = "자동 판정 예상: ⚡ 1단 (빠른 수정) · 수정 메모를 적으면 다시 판단해요";
+        else {
+          const j = judgeGenMode(fixText, { isEdit: true, codeLines: currentHtml.split("\n").length });
+          fixEl.textContent = `자동 판정 예상: ${j.mode === "2" ? "🧠 2단 (설계 → 수정)" : "⚡ 1단 (빠른 수정)"}` + (j.reasons.length ? ` · ${j.reasons.slice(0, 3).join(" / ")}` : "");
+        }
+      }
+    }
+
+    function renderGenModeUI() {
+      document.querySelectorAll(".gen-mode-btn").forEach(b => b.classList.toggle("on", b.dataset.genMode === genMode));
+      updateModePrediction();
+    }
+    function setGenMode(m) {
+      genMode = ["auto", "1", "2"].includes(m) ? m : "auto";
+      localStorage.setItem(KEY_GEN_MODE, genMode);
+      renderGenModeUI();
+      showToast(genMode === "auto" ? "🤖 자동 모드 · 요청 난이도에 맞춰 1·2단 선택" : genMode === "1" ? "⚡ 1단 빠른 생성 모드" : "🧠 2단 정밀 생성 모드 (설계 → 구현)");
+    }
+    document.querySelectorAll(".gen-mode-btn").forEach(b => b.addEventListener("click", () => setGenMode(b.dataset.genMode)));
+
+    function setGenProgress(tab, mode, stage) {
+      const el = $(tab === "fix" ? "fixGenStatus" : "genStatus");
+      delete el.dataset.fallback;
+      if (mode === "2") {
+        el.textContent = tab === "fix"
+          ? "🧠 2단 정밀 수정 중 (1/2 설계 중 → 2/2 수정 중)...\n지금: " + (stage === "impl" ? "2/2 설계서로 수정 반영 중" : "1/2 수정 설계서 작성 중")
+          : "🧠 2단 정밀 생성 중 (1/2 설계 중 → 2/2 구현 중)...\n지금: " + (stage === "impl" ? "2/2 설계서로 구현 중" : "1/2 설계서 작성 중");
+      } else if (stage === "fallback") {
+        el.textContent = tab === "fix" ? "⚠️ 설계서 생성 실패 · ⚡ 1단 빠른 수정으로 자동 전환..." : "⚠️ 설계서 생성 실패 · ⚡ 1단 빠른 생성으로 자동 전환...";
+        el.dataset.fallback = "1";
+      } else {
+        el.textContent = tab === "fix" ? "⚡ 1단 빠른 수정 중..." : "⚡ 1단 빠른 생성 중...";
+      }
+      el.dataset.mode = mode;
+      el.dataset.stage = stage || "";
+      el.style.display = "block";
+    }
+    function setGenIdle(tab) {
+      const el = $(tab === "fix" ? "fixGenStatus" : "genStatus");
+      el.style.display = "none";
+      el.textContent = "";
+      delete el.dataset.mode; delete el.dataset.stage; delete el.dataset.fallback;
+    }
+    function setGenDone(tab, mode) {
+      const el = $(tab === "fix" ? "fixGenStatus" : "genStatus");
+      el.textContent = tab === "fix"
+        ? (mode === "2" ? "✅ 2단 정밀 수정 완료 (설계 → 수정)" : "✅ 1단 빠른 수정 완료")
+        : (mode === "2" ? "✅ 2단 정밀 생성 완료 (설계 → 구현)" : "✅ 1단 빠른 생성 완료");
+      el.dataset.mode = mode;
+      el.dataset.stage = "done";
+      el.style.display = "block";
+    }
+    function showGenError(tab, msg) {
+      $(tab === "fix" ? "fixErrorMsg" : "genErrorMsg").textContent = msg;
+      $(tab === "fix" ? "fixErrorBox" : "genErrorBox").style.display = "block";
+    }
+    function hideGenError(tab) {
+      $(tab === "fix" ? "fixErrorBox" : "genErrorBox").style.display = "none";
+    }
+    function storeDesignSpec(tab, spec) {
+      if (tab === "fix") fixDesignSpec = spec; else createDesignSpec = spec;
+      try { localStorage.setItem(KEY_LAST_SPEC, spec); } catch {}
+      const n = spec.split("\n").filter(s => s.trim()).length;
+      $(tab === "fix" ? "fixDesignSpecText" : "designSpecText").textContent = spec;
+      $(tab === "fix" ? "fixDesignSpecSummary" : "designSpecSummary").textContent = `🧠 1단계 설계서 · ${n}줄 (눌러서 보기)`;
+      $(tab === "fix" ? "fixDesignSpecBox" : "designSpecBox").style.display = "block";
+    }
+    async function copyTextSafe(text) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true; }
+      } catch {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.top = "-1000px"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.focus(); ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return ok;
+      } catch { return false; }
+    }
+    async function copyCurrentDesignSpec(tab) {
+      const spec = tab === "fix" ? fixDesignSpec : createDesignSpec;
+      if (!spec) { showToast("먼저 🧠 2단으로 1단계 설계서를 만들어 주세요"); return; }
+      const ok = await copyTextSafe(spec);
+      showToast(ok ? "📋 1단계 설계서 복사 완료 · 클로드·챗지피티에 붙여넣으세요" : "복사에 실패했어요 · 펼친 설계서를 길게 눌러 복사해 주세요");
+    }
+    $("copyDesignSpecBtn").addEventListener("click", () => copyCurrentDesignSpec("create"));
+    $("copyDesignSpecBtn2").addEventListener("click", () => copyCurrentDesignSpec("create"));
+    $("fixCopyDesignSpecBtn").addEventListener("click", () => copyCurrentDesignSpec("fix"));
+    $("fixCopyDesignSpecBtn2").addEventListener("click", () => copyCurrentDesignSpec("fix"));
+    $("retryFastBtn").addEventListener("click", () => generateCreate("1"));
+    $("fixRetryFastBtn").addEventListener("click", () => generateFix("1"));
 
     function switchTab(name) {
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
@@ -785,6 +1040,7 @@
       $("tabMemoBadge").textContent = String(memos.length);
       $("tabMemoBadge").classList.toggle("show", memos.length > 0);
       renderMyApps();
+      if (typeof updateModePrediction === "function") updateModePrediction();
     }
 
     function renderMemos() {
@@ -1084,15 +1340,76 @@
 - 과감함은 한 곳에만: 기억에 남는 포인트 요소는 딱 하나만 두고 나머지는 조용하고 절제되게 하라. 요청에 필요 없는 장식·배지·구분선은 덜어내라.
 - 본문 가독성: 한글 본문은 16px 이상, 한 줄은 80자 미만(모바일에선 그보다 짧게), 충분한 여백과 대비를 지켜라. 모션은 사용자가 조작해 무엇이 바뀌었는지 보여줄 때만 절제해 써라.`;
 
+    // 🧠 2단계 생성: 1단계 설계서 정규화·검증 (10~15줄 마감 제한)
+    function normalizeDesignSpec(raw) {
+      let txt = String(raw || "").replace(/\r/g, "").trim();
+      txt = txt.replace(/^```[a-z]*\s*/i, "").replace(/```\s*$/i, "").trim();
+      let lines = txt.split("\n").map(s => s.replace(/[ \t]+$/g, "")).filter(s => s.trim().length);
+      if (lines.length > 15) lines = lines.slice(0, 15);
+      txt = lines.join("\n");
+      if (txt.length > 1800) txt = txt.slice(0, 1800);
+      return txt.trim();
+    }
+    function isValidDesignSpec(spec) {
+      if (!spec) return false;
+      const lines = spec.split("\n").filter(s => s.trim().length);
+      if (lines.length < 2 || spec.length < 20) return false;
+      if (/<!DOCTYPE|<html[\s>]|<body[\s>]|<script[\s>]/i.test(spec)) return false;
+      return true;
+    }
+
+    const CREATE_RULES = `아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. ${DESIGN_RULES} 코드블록 없이 순수 HTML만 출력하라.`;
+
+    function buildCreateDesignPrompt(idea, refNote, refLinkNote) {
+      return `[1단계 · 설계서 작성] 아이폰 사파리용 단일 index.html 웹앱을 만들기 위한 설계서만 작성하라. 코드는 쓰지 마라.
+아래 요청을 구현할 설계를 다음 4개 항목으로만, 전체 10~15줄 이내로 최대한 간결하게 압축하라.
+1) 핵심 화면 구성: 화면·영역 배치 (2~3줄)
+2) 데이터/상태 구조: localStorage 키와 객체 모양 (2~3줄)
+3) 주요 인터랙션: 사용자 동작과 반응 흐름 (3~4줄)
+4) 예외 처리: 빈 상태·입력 오류·초기화·저장 실패 (2~3줄)
+- 각 항목은 짧은 불릿으로만 써라. 인사말·서론·결론·코드블록·HTML·CSS 금지.
+- 15줄을 넘기지 말고, 요청에 없는 기능은 추가하지 말라.${refNote}${refLinkNote}
+
+요청: ${idea}`;
+    }
+    function buildCreatePrompt(idea, spec, refNote, refLinkNote) {
+      const specBlock = spec ? `\n\n[2단계 · 최종 구현] 아래 [1단계 설계서]의 화면 구성·데이터 구조·인터랙션·예외 처리를 그대로 구현하라.\n\n[1단계 설계서]\n${spec}` : "";
+      return `${CREATE_RULES}${specBlock}${refNote}${refLinkNote}\n\n요청: ${idea}`;
+    }
+    function buildFixDesignPrompt(fixes, fixNotes, html) {
+      return `[1단계 · 설계서 작성] 아래 기존 HTML 앱에 수정사항을 반영하기 위한 '수정 설계서'만 작성하라. 코드는 쓰지 마라.
+수정사항을 최소 변경으로 반영할 계획을 다음 4개 항목으로만, 전체 10~15줄 이내로 간결하게 압축하라.
+1) 바꿀 화면·영역 (2~3줄)
+2) 데이터/상태 구조 변경 (1~2줄)
+3) 주요 인터랙션 변경 (2~3줄)
+4) 예외 처리·유지할 기존 기능 (2~3줄)
+- 각 항목은 짧은 불릿으로만 써라. 인사말·서론·결론·코드블록·HTML·CSS 금지. 15줄을 넘기지 말라.
+
+[수정사항]
+${fixes}${fixNotes}
+
+[기존 HTML]
+${html}`;
+    }
+    function buildFixImplPrompt(fixes, spec, fixNotes, html) {
+      return `[2단계 · 최종 구현] 아래 HTML에 [수정사항]을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 아래 [1단계 설계서]를 따라 최소 변경으로 구현하고, 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n${DESIGN_RULES}\n(위 디자인 규칙은 새로 만들거나 다시 그리는 화면에만 적용하고, 요청하지 않은 기존 화면·색·기능은 그대로 둔다.)\n\n[수정사항]\n${fixes}${fixNotes}\n\n[1단계 설계서]\n${spec}\n\n[기존 HTML]\n${html}`;
+    }
+
     function isCompleteHtml(html) {
       return /<\/body\s*>/i.test(html || "") && /<\/html\s*>/i.test(html || "");
     }
 
-    $("genCodeBtn").addEventListener("click", async () => {
+    $("genCodeBtn").addEventListener("click", () => generateCreate(""));
+
+    async function generateCreate(forceMode) {
       const idea = $("ideaInput").value.trim();
       if (!idea) { showToast("먼저 아이디어를 적어 주세요"); return; }
-      $("genCodeBtn").disabled = true;
-      $("genCodeBtn").textContent = "⏳ 코드 생성 중...";
+      const btn = $("genCodeBtn");
+      const resolved = resolveGenMode(idea, { isEdit: false, codeLines: 0 });
+      let mode = forceMode || resolved.mode;
+      btn.disabled = true;
+      setGenIdle("create");
+      hideGenError("create");
       saveCurrentToDrafts();
       // 🛡️ '코드 바로 만들기'는 언제나 '✨ 새 앱' — 기존 앱이 붙어 있으면 작업을 백업하고 이름을 비워
       //    새 앱이 기존 앱을 덮어쓰는 일이 생길 수 없게 한다 (기존 앱 수정은 🛠️ 수정 탭에서 직접 고를 때만)
@@ -1104,15 +1421,62 @@
         updateStatus();
         showToast(`🆕 새 앱으로 시작 · '${prevRepoBeforeNew}' 수정은 🛠️ 수정 탭에서`);
       }
+      let fellBack = false;
       try {
         const refNote = refImages.length ? "\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
         const refLinkNote = refLinkPromptBlock(refLinks);
-        const html = await callAi(`아이폰 사파리에서 바로 쓰는 단일 index.html 웹앱을 작성하라. 순수 HTML/CSS/JS로 만들고, 최신 애플 iOS 리퀴드 글래스(다크 글래스모피즘: 순수 OLED 블랙 배경, 반투명 유리 카드 backdrop-filter: blur(22px), 1px solid rgba(255,255,255,0.12) 유리 테두리, 상단 은은한 하이라이트, SF Pro 스타일 여백·타이포그래피)·localStorage 저장·16px 이상 입력창·env(safe-area-inset-bottom)를 반영하라. 또한 앱 성격에 맞는 이모지 1개를 골라 180x180 canvas에 무채색 다크 리퀴드 글래스(#26282e → #0a0b0e + 상단 유리 광택) 배경과 그 이모지를 아이폰 스타일 흑백 모노크롬(ctx.filter='grayscale(100%) contrast(1.25) brightness(1.15)')으로 그려 <link rel="apple-touch-icon">의 href에 data:image/png URL로 자동 설정하는 스크립트를 반드시 포함하라(아이폰 홈 화면 아이콘이 이니셜 대신 흑백 리퀴드 글래스 아이콘으로 뜨도록). 만약 API 키나 토큰 설정이 필요한 앱이라면 설정창 안에 '📤 설정 전체 복사' 및 '📥 한 번에 넣기'(클립보드 기반 localStorage 일괄 이식) 버튼을 반드시 포함하라. ${DESIGN_RULES} 코드블록 없이 순수 HTML만 출력하라.${refNote}${refLinkNote}\n\n요청: ${idea}`, refImages);
-        if (!isCompleteHtml(html)) {
-          alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
-          restoreRepoIfNewAppFailed(prevRepoBeforeNew);
-          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
-          return;
+        let html = "";
+        let spec = "";
+        if (mode === "2") {
+          // 🧠 1단계: 10~15줄 압축 설계서 (메인 키 → 실패/429 시 백업 키 자동 전환은 callAi가 처리)
+          setGenProgress("create", "2", "design");
+          btn.textContent = "🧠 2단 정밀 생성 중...";
+          try {
+            const rawSpec = await callAi(buildCreateDesignPrompt(idea, refNote, refLinkNote), refImages);
+            const normSpec = normalizeDesignSpec(rawSpec);
+            if (!isValidDesignSpec(normSpec)) throw new Error("설계서 응답이 비정상이에요(빈 응답/코드 반환)");
+            spec = normSpec;
+            storeDesignSpec("create", spec);
+          } catch (designErr) {
+            // 🛡️ 안전장치 2: 1단계 설계 실패·비정상 → 기존 1단 생성으로 즉시 자동 폴백
+            mode = "1";
+            fellBack = true;
+            setGenProgress("create", "1", "fallback");
+            showToast("⚠️ 설계서 생성 실패 · ⚡ 1단 빠른 생성으로 자동 전환");
+          }
+        }
+        if (mode === "1") {
+          if (!fellBack) setGenProgress("create", "1", "run");
+          btn.textContent = "⚡ 1단 빠른 생성 중...";
+          html = await callAi(buildCreatePrompt(idea, "", refNote, refLinkNote), refImages);
+          if (!isCompleteHtml(html)) {
+            alert("⚠️ 생성된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드는 안전하게 보호했습니다. 기능을 조금 줄여서 다시 만들거나 피클에게 요청해 주세요.");
+            restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+            setGenIdle("create");
+            showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+            return;
+          }
+        } else {
+          // 🧠 2단계: 1단계 설계서 + 원래 요청 + frontend-design 규칙 → 최종 단일 HTML
+          setGenProgress("create", "2", "impl");
+          btn.textContent = "🧠 2단 정밀 생성 중...";
+          try {
+            html = await callAi(buildCreatePrompt(idea, spec, refNote, refLinkNote), refImages);
+          } catch (implErr) {
+            // 🛡️ 안전장치 1: 2단계 실패해도 1단계 설계서는 보관 → 바로 복사 가능
+            showGenError("create", `⚠️ 2단계 구현 실패 · ${implErr.message || "네트워크/한도 오류"}\n\n1단계 설계서는 아래에 보관했습니다. [📋 1단계 설계서 복사]로 복사해 클로드·챗지피티에 붙여넣어 이어서 만들 수 있어요. 기존 앱 코드는 그대로 보존했습니다.`);
+            restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+            setGenIdle("create");
+            showToast("⚠️ 2단계 구현 실패 · 설계서 보관됨");
+            return;
+          }
+          if (!isCompleteHtml(html)) {
+            showGenError("create", "⚠️ 2단계 구현 코드가 길이 초과로 중간에 잘렸어요.\n\n1단계 설계서와 기존 코드는 그대로 보관했습니다. [📋 1단계 설계서 복사]로 복사해 클로드·챗지피티에 이어서 맡기거나, 기능을 조금 줄여 다시 시도해 주세요.");
+            restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+            setGenIdle("create");
+            showToast("⚠️ 코드 잘림 감지 · 설계서 보관됨");
+            return;
+          }
         }
         setCode(html, true);
         if (!$("repoNameInput").value.trim()) {
@@ -1126,34 +1490,85 @@
           } catch {}
         }
         updateStatus();
-        showToast("✅ 코드 생성 완료! 수정 탭에서 미리보기 하세요");
+        setGenDone("create", mode);
+        showToast(mode === "2" ? "✅ 2단 정밀 생성 완료! 수정 탭에서 미리보기 하세요" : "✅ 코드 생성 완료! 수정 탭에서 미리보기 하세요");
         switchTab("fix");
       } catch (e) {
         restoreRepoIfNewAppFailed(prevRepoBeforeNew);
+        setGenIdle("create");
         showToast(e.message || "생성 실패");
       } finally {
-        $("genCodeBtn").disabled = false;
-        $("genCodeBtn").textContent = "✦ 코드 바로 만들기";
+        btn.disabled = false;
+        btn.textContent = "✦ 코드 바로 만들기";
       }
-    });
+    }
 
-    $("applyFixAiBtn").addEventListener("click", async () => {
+    $("applyFixAiBtn").addEventListener("click", () => generateFix(""));
+
+    async function generateFix(forceMode) {
       if (!currentHtml) { showToast("먼저 코드를 만들거나 불러오세요"); return; }
       const hasFixRefs = fixRefLinks.length > 0 || fixRefImages.length > 0;
       if (!memos.length && !hasFixRefs) { showToast("수정 메모나 참고 링크·이미지를 1개 이상 넣어 주세요"); return; }
-      $("applyFixAiBtn").disabled = true;
-      $("applyFixAiBtn").textContent = "⏳ 수정 반영 중...";
+      const btn = $("applyFixAiBtn");
+      const resolved = resolveGenMode(memos.join(" "), { isEdit: true, codeLines: currentHtml.split("\n").length });
+      let mode = forceMode || resolved.mode;
+      btn.disabled = true;
+      setGenIdle("fix");
+      hideGenError("fix");
+      let fellBack = false;
       try {
         const fixes = memos.length
           ? memos.map((m, i) => `${i + 1}. ${m}`).join("\n")
           : "(메모 없음 · 아래 참고 링크·참고 이미지를 기준으로 화면과 기능을 고쳐라)";
         const fixRefLinkNote = refLinkPromptBlock(fixRefLinks);
         const fixRefImgNote = fixRefImages.length ? "\n\n첨부된 참고 이미지의 디자인 톤·레이아웃·색감·카드 구조를 충실히 반영하라." : "";
-        const html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n${DESIGN_RULES}\n(위 디자인 규칙은 새로 만들거나 다시 그리는 화면에만 적용하고, 요청하지 않은 기존 화면·색·기능은 그대로 둔다.)\n\n[수정사항]\n${fixes}${fixRefLinkNote}${fixRefImgNote}\n\n[기존 HTML]\n${currentHtml}`, fixRefImages);
-        if (!isCompleteHtml(html)) {
-          alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
-          showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
-          return;
+        const fixNotes = `${fixRefLinkNote}${fixRefImgNote}`;
+        const baseHtml = currentHtml;
+        let html = "";
+        let spec = "";
+        if (mode === "2") {
+          setGenProgress("fix", "2", "design");
+          btn.textContent = "🧠 2단 정밀 수정 중...";
+          try {
+            const rawSpec = await callAi(buildFixDesignPrompt(fixes, fixNotes, baseHtml), fixRefImages);
+            const normSpec = normalizeDesignSpec(rawSpec);
+            if (!isValidDesignSpec(normSpec)) throw new Error("수정 설계서 응답이 비정상이에요(빈 응답/코드 반환)");
+            spec = normSpec;
+            storeDesignSpec("fix", spec);
+          } catch (designErr) {
+            mode = "1";
+            fellBack = true;
+            setGenProgress("fix", "1", "fallback");
+            showToast("⚠️ 설계서 생성 실패 · ⚡ 1단 빠른 수정으로 자동 전환");
+          }
+        }
+        if (mode === "1") {
+          if (!fellBack) setGenProgress("fix", "1", "run");
+          btn.textContent = "⚡ 1단 빠른 수정 중...";
+          html = await callAi(`아래 HTML에 다음 수정사항을 모두 빠짐없이 반영한 완성 HTML 코드만 출력하라(설명 금지). 기존 기능·조작 방식은 시키지 않은 한 바꾸지 말고 그대로 유지하라.\n\n${DESIGN_RULES}\n(위 디자인 규칙은 새로 만들거나 다시 그리는 화면에만 적용하고, 요청하지 않은 기존 화면·색·기능은 그대로 둔다.)\n\n[수정사항]\n${fixes}${fixRefLinkNote}${fixRefImgNote}\n\n[기존 HTML]\n${baseHtml}`, fixRefImages);
+          if (!isCompleteHtml(html)) {
+            alert("⚠️ 수정된 코드가 길이 초과로 중간에 잘렸어요.\n\n기존 코드와 수정 메모는 그대로 보존했습니다. 메모를 1~2개씩 나눠서 고치거나 [📋 복사] 후 피클에게 맡겨 주세요.");
+            setGenIdle("fix");
+            showToast("⚠️ 코드 잘림 감지 · 기존 코드 보호됨");
+            return;
+          }
+        } else {
+          setGenProgress("fix", "2", "impl");
+          btn.textContent = "🧠 2단 정밀 수정 중...";
+          try {
+            html = await callAi(buildFixImplPrompt(fixes, spec, fixNotes, baseHtml), fixRefImages);
+          } catch (implErr) {
+            showGenError("fix", `⚠️ 2단계 수정 실패 · ${implErr.message || "네트워크/한도 오류"}\n\n1단계 설계서는 아래에 보관했습니다. [📋 1단계 설계서 복사]로 복사해 클로드·챗지피티에 붙여넣어 이어서 수정할 수 있어요. 기존 코드와 수정 메모는 그대로 보존했습니다.`);
+            setGenIdle("fix");
+            showToast("⚠️ 2단계 수정 실패 · 설계서 보관됨");
+            return;
+          }
+          if (!isCompleteHtml(html)) {
+            showGenError("fix", "⚠️ 2단계 수정 코드가 길이 초과로 중간에 잘렸어요.\n\n1단계 설계서·기존 코드·수정 메모는 그대로 보관했습니다. [📋 1단계 설계서 복사]로 복사해 클로드·챗지피티에 이어서 맡기거나, 메모를 나눠 다시 시도해 주세요.");
+            setGenIdle("fix");
+            showToast("⚠️ 코드 잘림 감지 · 설계서 보관됨");
+            return;
+          }
         }
         setCode(html, true);
         memos = [];
@@ -1164,15 +1579,16 @@
         renderFixRefLinks();
         $("fixRefLinkPanel").classList.remove("open");
         renderFixRefLinks();
+        setGenDone("fix", mode);
         showToast("✅ 수정 완료! 미리보기로 확인해 보세요");
       } catch (e) {
+        setGenIdle("fix");
         showToast(e.message || "수정 실패");
       } finally {
-        $("applyFixAiBtn").disabled = false;
-        $("applyFixAiBtn").textContent = "✦ AI로 코드 바로 고치기";
+        btn.disabled = false;
+        btn.textContent = "✦ AI로 코드 바로 고치기";
       }
-    });
-
+    }
     $("undoBtn").addEventListener("click", undoCode);
     $("undoFixBtn").addEventListener("click", undoCode);
 
@@ -1564,6 +1980,12 @@
       $("fixRefLinkInput").value = "";
       $("refLinkPanel").classList.remove("open");
       $("fixRefLinkPanel").classList.remove("open");
+      createDesignSpec = ""; fixDesignSpec = "";
+      localStorage.removeItem(KEY_LAST_SPEC);
+      $("designSpecBox").style.display = "none"; $("designSpecText").textContent = "";
+      $("fixDesignSpecBox").style.display = "none"; $("fixDesignSpecText").textContent = "";
+      hideGenError("create"); hideGenError("fix");
+      setGenIdle("create"); setGenIdle("fix");
       setRandomIdea(false);
       renderMemos();
       renderCreateRefLinks();
@@ -1653,6 +2075,7 @@
       const pool = excludeCurrent ? IDEA_EXAMPLES.filter(x => x !== cur) : IDEA_EXAMPLES;
       $("ideaInput").value = pool[Math.floor(Math.random() * pool.length)];
       $("clearIdeaBtn").style.display = "grid";
+      updateModePrediction();
     }
 
     async function fetchMoreAiIdeas() {
@@ -1676,11 +2099,13 @@
     $("ideaInput").addEventListener("input", () => {
       localStorage.setItem(KEY_IDEA, $("ideaInput").value);
       $("clearIdeaBtn").style.display = $("ideaInput").value.trim() ? "grid" : "none";
+      updateModePrediction();
     });
     $("clearIdeaBtn").addEventListener("click", () => {
       $("ideaInput").value = "";
       localStorage.removeItem(KEY_IDEA);
       $("clearIdeaBtn").style.display = "none";
+      updateModePrediction();
       $("ideaInput").focus();
     });
     $("shuffleIdeaBtn").addEventListener("click", async () => {
@@ -1689,6 +2114,7 @@
         $("ideaInput").value = aiIdeaQueue.shift();
         localStorage.setItem(KEY_IDEA, $("ideaInput").value);
         $("clearIdeaBtn").style.display = "grid";
+        updateModePrediction();
         return;
       }
       const hasKey = gemKeys().length > 0;
@@ -1698,6 +2124,7 @@
           $("ideaInput").value = aiIdeaQueue.shift();
           localStorage.setItem(KEY_IDEA, $("ideaInput").value);
           $("clearIdeaBtn").style.display = "grid";
+          updateModePrediction();
           showToast("✨ 새 AI 아이디어 생성됨");
           return;
         }
@@ -1764,6 +2191,7 @@
     renderCreateRefLinks();
     renderFixRefLinks();
     renderFixRefImages();
+    renderGenModeUI();
     updateStatus();
     syncRepos(true);
   </script>
