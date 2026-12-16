@@ -193,6 +193,24 @@
     .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
     .stack { display: grid; gap: 8px; margin-top: 12px; }
 
+    /* 🚀 배포 대상 선택 (GitHub Pages ↔ Vercel) */
+    .deploy-seg {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px; margin-bottom: 10px;
+    }
+    .deploy-seg button {
+      border: 1px solid transparent; background: transparent; color: var(--sub);
+      border-radius: 999px; padding: 8px 6px;
+      font-family: inherit; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .deploy-seg button.on {
+      background: rgba(10,132,255,0.22);
+      border-color: rgba(10,132,255,0.55); color: #fff;
+    }
+    .deploy-seg button:active { opacity: 0.85; }
+
     .memo-list { display: grid; gap: 7px; margin-top: 10px; }
     .memo-item {
       display: flex; align-items: center; gap: 9px;
@@ -438,8 +456,15 @@
     <section class="tab-pane" id="pane-deploy">
       <div class="card">
         <div class="card-label">
-          <span>GITHUB DEPLOY</span>
-          <span class="badge" id="ghBadge">토큰 미설정</span>
+          <span id="deployCardLabel">GITHUB DEPLOY</span>
+          <span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <span class="badge" id="vcBadge" style="display:none;">Vercel 미설정</span>
+            <span class="badge" id="ghBadge">토큰 미설정</span>
+          </span>
+        </div>
+        <div class="deploy-seg" role="group" aria-label="배포 대상">
+          <button type="button" id="deployTargetGh" class="on">GitHub Pages (기본)</button>
+          <button type="button" id="deployTargetVercel">Vercel</button>
         </div>
         <input type="text" id="repoNameInput" placeholder="저장소 이름 (비워두면 자동 생성)" style="margin-bottom:10px;" />
         <button class="btn primary" id="deployGhBtn">🚀 GitHub 직접 배포</button>
@@ -554,6 +579,9 @@
     <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">키 1이 한도 초과·오류일 때만 자동으로 이어서 씁니다. (키마다 4개 모델 자동 전환)</div>
     <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">GitHub Token (repo + delete_repo)</label>
     <input type="password" id="ghTokenInput" placeholder="ghp_..." style="margin-bottom:10px;" />
+    <label style="font-size:12px;color:var(--sub);display:block;margin-bottom:4px;">Vercel Token (선택 · Vercel 배포용)</label>
+    <input type="password" id="vercelTokenInput" placeholder="vercel_..." style="margin-bottom:2px;" />
+    <div style="font-size:11px;color:var(--muted);margin-bottom:10px;">기본 배포는 GitHub Pages입니다. Vercel로 배포할 때만 필요해요. (<a href="https://vercel.com/account/tokens" target="_blank" style="color:var(--blue);">발급 ↗</a>)</div>
     <div class="btn-grid" style="margin-top:0;margin-bottom:10px;">
       <button type="button" class="btn" id="exportCfgBtn" style="height:38px;font-size:12.5px;">📤 설정 전체 복사</button>
       <button type="button" class="btn" id="importCfgBtn" style="height:38px;font-size:12.5px;">📥 한 번에 넣기</button>
@@ -579,6 +607,29 @@
     const KEY_IDEA = "vibe2_idea_draft";
     const KEY_DIRTY = "vibe2_dirty";
     const KEY_DRAFTS = "vibe2_drafts";
+    const KEY_DEPLOY_TARGET = "vibe2_deploy_target";
+    const KEY_VERCEL = "vibe2_vercel_token";
+
+    // 🚀 배포 대상: 기본은 GitHub Pages, 필요하면 Vercel로 한 번에 전환
+    function getDeployTarget() {
+      return (localStorage.getItem(KEY_DEPLOY_TARGET) || "github") === "vercel" ? "vercel" : "github";
+    }
+    function deployBtnLabel() {
+      return getDeployTarget() === "vercel" ? "🚀 Vercel 배포" : "🚀 GitHub 직접 배포";
+    }
+    function updateDeployTargetUI() {
+      const t = getDeployTarget();
+      $("deployTargetGh").classList.toggle("on", t === "github");
+      $("deployTargetVercel").classList.toggle("on", t === "vercel");
+      $("deployCardLabel").textContent = t === "vercel" ? "VERCEL DEPLOY" : "GITHUB DEPLOY";
+      $("vcBadge").style.display = t === "vercel" ? "" : "none";
+      if (!$("deployGhBtn").disabled) $("deployGhBtn").textContent = deployBtnLabel();
+    }
+    function setDeployTarget(t) {
+      localStorage.setItem(KEY_DEPLOY_TARGET, t === "vercel" ? "vercel" : "github");
+      updateDeployTargetUI();
+      showToast(t === "vercel" ? "배포 대상: Vercel" : "배포 대상: GitHub Pages (기본)");
+    }
 
     let refImages = []; // [{mimeType, dataUrl, base64}]
     let refLinks = []; // 만들기 탭 참고 링크
@@ -706,6 +757,11 @@
       const hasGh = !!(localStorage.getItem(KEY_GH) || "").trim();
       $("ghBadge").textContent = hasGh ? "GitHub 연결됨" : "토큰 미설정";
       $("ghBadge").className = hasGh ? "badge ok" : "badge";
+
+      const hasVc = !!(localStorage.getItem(KEY_VERCEL) || "").trim();
+      $("vcBadge").textContent = hasVc ? "Vercel 연결됨" : "Vercel 미설정";
+      $("vcBadge").className = hasVc ? "badge ok" : "badge";
+      updateDeployTargetUI();
 
       const label = getCurrentAppTitle();
       $("activeTargetLabel").textContent = label;
@@ -1259,8 +1315,16 @@
       loadRepoForEdit(btn.dataset.repo);
     });
 
+    $("deployTargetGh").addEventListener("click", () => setDeployTarget("github"));
+    $("deployTargetVercel").addEventListener("click", () => setDeployTarget("vercel"));
+
     $("deployGhBtn").addEventListener("click", async () => {
       if (!currentHtml) { showToast("먼저 코드를 만드세요"); return; }
+      if (getDeployTarget() === "vercel") { await deployToVercel(); return; }
+      await deployToGitHub();
+    });
+
+    async function deployToGitHub() {
       const token = (localStorage.getItem(KEY_GH) || "").trim();
       if (!token) { $("settingsDialog").showModal(); showToast("GitHub 토큰을 저장해 주세요"); return; }
       let repo = ($("repoNameInput").value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
@@ -1295,16 +1359,69 @@
         myApps = [{ repo, url }, ...myApps.filter(a => a.repo !== repo)];
         localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
         renderMyApps();
-        $("deployResult").style.display = "block";
+        $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;");
         $("deployResult").innerHTML = `✅ 배포 완료! (30~60초 후 열림)<br><a href="${url}" target="_blank" style="color:var(--green);font-weight:700;">${url} ↗</a>`;
         showToast("🚀 배포 완료!");
       } catch (e) {
         showToast(e.message || "배포 오류");
       } finally {
         $("deployGhBtn").disabled = false;
-        $("deployGhBtn").textContent = "🚀 GitHub 직접 배포";
+        $("deployGhBtn").textContent = deployBtnLabel();
       }
-    });
+    }
+
+    // 🚀 Vercel REST API(v13 deployments)로 index.html 한 장을 바로 배포
+    async function deployToVercel() {
+      const vToken = (localStorage.getItem(KEY_VERCEL) || "").trim();
+      if (!vToken) { $("settingsDialog").showModal(); showToast("Vercel 토큰을 ⚙️에서 저장해 주세요"); return; }
+      let projectName = ($("repoNameInput").value || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+      if (!projectName) {
+        const d = new Date();
+        projectName = `vibe-app-${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}-${String(d.getHours()).padStart(2,"0")}${String(d.getMinutes()).padStart(2,"0")}`;
+        $("repoNameInput").value = projectName;
+      }
+      $("deployGhBtn").disabled = true;
+      $("deployGhBtn").textContent = "⏳ 배포 중...";
+      try {
+        const res = await fetch("https://api.vercel.com/v13/deployments", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${vToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: projectName,
+            files: [{ file: "index.html", data: currentHtml }],
+            projectSettings: { framework: null },
+            target: "production"
+          })
+        });
+        let data = null;
+        try { data = await res.json(); } catch {}
+        if (!res.ok) {
+          const errObj = (data && data.error) || {};
+          const msg = errObj.message || (data && data.message) || "";
+          const code = errObj.code || "";
+          throw new Error(`Vercel ${res.status}${code ? " " + code : ""}${msg ? " · " + msg : ""}`);
+        }
+        const alias = (data && Array.isArray(data.alias) && data.alias[0]) || "";
+        const host = alias || (data && data.url) || "";
+        if (!host) throw new Error("Vercel 응답에 주소가 없습니다");
+        const url = host.startsWith("http") ? host : `https://${host}`;
+        isDirty = false;
+        localStorage.setItem(KEY_DIRTY, "0");
+        localStorage.setItem(KEY_REPO, projectName);
+        updateStatus();
+        $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;");
+        $("deployResult").innerHTML = `✅ Vercel 배포 완료! (10~30초 후 열림)<br><a href="${url}" target="_blank" style="color:var(--green);font-weight:700;">${url} ↗</a>`;
+        showToast("🚀 Vercel 배포 완료!");
+      } catch (e) {
+        const m = (e && e.message) || "Vercel 배포 오류";
+        $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--red);background:rgba(255,69,58,0.1);border:1px solid rgba(255,69,58,0.3);border-radius:12px;padding:10px 12px;");
+        $("deployResult").textContent = `⚠️ ${m}`;
+        showToast(m);
+      } finally {
+        $("deployGhBtn").disabled = false;
+        $("deployGhBtn").textContent = deployBtnLabel();
+      }
+    }
 
     $("copyPickleDeployBtn").addEventListener("click", async () => {
       if (!currentHtml) { showToast("먼저 코드를 만드세요"); return; }
@@ -1462,6 +1579,7 @@
       $("gemKeyInput").value = localStorage.getItem(KEY_GEM) || "";
       $("gemKey2Input").value = localStorage.getItem(KEY_GEM2) || "";
       $("ghTokenInput").value = localStorage.getItem(KEY_GH) || "";
+      $("vercelTokenInput").value = localStorage.getItem(KEY_VERCEL) || "";
       $("settingsDialog").showModal();
     });
     $("closeSettingsBtn").addEventListener("click", () => $("settingsDialog").close());
@@ -1469,6 +1587,7 @@
       localStorage.setItem(KEY_GEM, $("gemKeyInput").value.trim());
       localStorage.setItem(KEY_GEM2, $("gemKey2Input").value.trim());
       localStorage.setItem(KEY_GH, $("ghTokenInput").value.trim());
+      localStorage.setItem(KEY_VERCEL, $("vercelTokenInput").value.trim());
       $("settingsDialog").close();
       updateStatus();
       syncRepos(true);
@@ -1478,7 +1597,8 @@
       const payload = {
         g: $("gemKeyInput").value.trim() || localStorage.getItem(KEY_GEM) || "",
         g2: $("gemKey2Input").value.trim() || localStorage.getItem(KEY_GEM2) || "",
-        h: $("ghTokenInput").value.trim() || localStorage.getItem(KEY_GH) || ""
+        h: $("ghTokenInput").value.trim() || localStorage.getItem(KEY_GH) || "",
+        v: $("vercelTokenInput").value.trim() || localStorage.getItem(KEY_VERCEL) || ""
       };
       await navigator.clipboard.writeText("VIBE_CFG:" + btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
       showToast("📤 키 전체 복사 완료! 홈화면 앱에서 '한 번에 넣기' 누르세요");
@@ -1492,6 +1612,7 @@
         // 구버전 설정의 One AI 키(o)는 조용히 무시한다
         if (cfg.g2 !== undefined) { $("gemKey2Input").value = cfg.g2; localStorage.setItem(KEY_GEM2, cfg.g2); }
         if (cfg.h !== undefined) { $("ghTokenInput").value = cfg.h; localStorage.setItem(KEY_GH, cfg.h); }
+        if (cfg.v !== undefined) { $("vercelTokenInput").value = cfg.v; localStorage.setItem(KEY_VERCEL, cfg.v); }
         updateStatus();
         syncRepos(true);
         showToast("✅ 키 한 번에 불러오기 완료!");
