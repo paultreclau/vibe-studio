@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <meta name="robots" content="noindex, nofollow" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -725,7 +726,7 @@
       if (!$("deployGhBtn").disabled) $("deployGhBtn").textContent = deployBtnLabel();
     }
     function setDeployTarget(t) {
-      localStorage.setItem(KEY_DEPLOY_TARGET, t === "vercel" ? "vercel" : "github");
+      safeSetItem(KEY_DEPLOY_TARGET, t === "vercel" ? "vercel" : "github");
       updateDeployTargetUI();
       showToast(t === "vercel" ? "배포 대상: Vercel" : "배포 대상: GitHub Pages (기본)");
     }
@@ -761,6 +762,25 @@
       clearTimeout(showToast._t);
       // 긴 오류 안내는 읽을 시간을 조금 더 준다
       showToast._t = setTimeout(() => t.classList.remove("show"), 2000 + Math.min(2500, String(msg || "").length * 25));
+    }
+
+    /* 💾 localStorage 저장 실패(용량 초과·사파리 저장 제한 등)를 조용히 넘기지 않고 알려요 */
+    function safeSetItem(key, value) {
+      try { localStorage.setItem(key, value); return true; }
+      catch (e) {
+        showToast("⚠️ 브라우저 저장 공간이 부족해 저장하지 못했어요. 오래된 초안·메모를 정리한 뒤 다시 시도해 주세요");
+        return false;
+      }
+    }
+    function safeRemoveItem(key) {
+      try { localStorage.removeItem(key); return true; }
+      catch (e) {
+        showToast("⚠️ 브라우저 저장 공간을 정리하지 못했어요. 잠시 후 다시 시도해 주세요");
+        return false;
+      }
+    }
+    function escHtml(s) {
+      return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
     // ── 🤖 생성 모드: 자동(복잡도 판정) · ⚡ 1단 · 🧠 2단 ─────────────
@@ -837,7 +857,7 @@
     }
     function setGenMode(m) {
       genMode = ["auto", "1", "2"].includes(m) ? m : "auto";
-      localStorage.setItem(KEY_GEN_MODE, genMode);
+      safeSetItem(KEY_GEN_MODE, genMode);
       renderGenModeUI();
       showToast(genMode === "auto" ? "🤖 자동 모드 · 요청 난이도에 맞춰 1·2단 선택" : genMode === "1" ? "⚡ 1단 빠른 생성 모드" : "🧠 2단 정밀 생성 모드 (설계 → 구현)");
     }
@@ -884,7 +904,7 @@
     }
     function storeDesignSpec(tab, spec) {
       if (tab === "fix") fixDesignSpec = spec; else createDesignSpec = spec;
-      try { localStorage.setItem(KEY_LAST_SPEC, spec); } catch {}
+      try { safeSetItem(KEY_LAST_SPEC, spec); } catch {}
       const n = spec.split("\n").filter(s => s.trim()).length;
       $(tab === "fix" ? "fixDesignSpecText" : "designSpecText").textContent = spec;
       $(tab === "fix" ? "fixDesignSpecSummary" : "designSpecSummary").textContent = `🧠 1단계 설계서 · ${n}줄 (눌러서 보기)`;
@@ -925,12 +945,12 @@
     function setCode(nextHtml, saveUndo = true, markDirty = true) {
       if (saveUndo && currentHtml) {
         prevHtml = currentHtml;
-        localStorage.setItem(KEY_PREV, prevHtml);
+        safeSetItem(KEY_PREV, prevHtml);
       }
       currentHtml = nextHtml;
-      localStorage.setItem(KEY_CODE, currentHtml);
+      safeSetItem(KEY_CODE, currentHtml);
       isDirty = markDirty;
-      localStorage.setItem(KEY_DIRTY, markDirty ? "1" : "0");
+      safeSetItem(KEY_DIRTY, markDirty ? "1" : "0");
       updateStatus();
     }
 
@@ -948,7 +968,7 @@
         time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
       };
       drafts = [entry, ...drafts.filter(d => d.html !== currentHtml)].slice(0, 15);
-      localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+      safeSetItem(KEY_DRAFTS, JSON.stringify(drafts));
       renderDrafts();
     }
 
@@ -956,7 +976,7 @@
     function restoreRepoIfNewAppFailed(prevRepo) {
       if (!prevRepo) return;
       $("repoNameInput").value = prevRepo;
-      localStorage.setItem(KEY_REPO, prevRepo);
+      safeSetItem(KEY_REPO, prevRepo);
       renderMyApps();
       updateStatus();
     }
@@ -983,8 +1003,8 @@
       const tmp = currentHtml;
       currentHtml = prevHtml;
       prevHtml = tmp;
-      localStorage.setItem(KEY_CODE, currentHtml);
-      localStorage.setItem(KEY_PREV, prevHtml);
+      safeSetItem(KEY_CODE, currentHtml);
+      safeSetItem(KEY_PREV, prevHtml);
       updateStatus();
       showToast("↩️ 직전 버전으로 되돌렸어요");
     }
@@ -1054,7 +1074,7 @@
             </div>
           `).join("")
         : `<div style="font-size:12.5px;color:var(--muted);padding:4px 2px;">아직 쌓인 수정 메모가 없어요.</div>`;
-      localStorage.setItem(KEY_MEMOS, JSON.stringify(memos));
+      safeSetItem(KEY_MEMOS, JSON.stringify(memos));
       updateStatus();
     }
     $("memoList").addEventListener("click", (e) => {
@@ -1419,7 +1439,7 @@ ${html}`;
       const prevRepoBeforeNew = ($("repoNameInput").value || "").trim();
       if (prevRepoBeforeNew) {
         $("repoNameInput").value = "";
-        localStorage.setItem(KEY_REPO, "");
+        safeSetItem(KEY_REPO, "");
         renderMyApps();
         updateStatus();
         showToast(`🆕 새 앱으로 시작 · '${prevRepoBeforeNew}' 수정은 🛠️ 수정 탭에서`);
@@ -1488,7 +1508,7 @@ ${html}`;
             const slug = slugRaw.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
             if (slug) {
               $("repoNameInput").value = slug;
-              localStorage.setItem(KEY_REPO, slug);
+              safeSetItem(KEY_REPO, slug);
             }
           } catch {}
         }
@@ -1622,13 +1642,6 @@ ${html}`;
       showToast("수정요청서 복사 완료");
     });
 
-    if ($("loadSampleBtn")) $("loadSampleBtn").addEventListener("click", () => {
-      const sample = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#000;color:#fff;font-family:-apple-system,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center}.box{padding:24px;border:1px solid #2c2c36;border-radius:20px;background:#121216;width:84%}.num{font-size:52px;font-weight:800;color:#0a84ff;margin:10px 0}button{background:#0a84ff;color:#fff;border:none;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700}</style></head><body><div class="box"><h3>💧 오늘 물 마시기</h3><div class="num" id="n">0</div><button onclick="document.getElementById('n').textContent=++c">+1잔</button><script>let c=0<\/script></div></body></html>`;
-      setCode(sample, true);
-      showToast("예시 앱 불러옴! 미리보기 눌러 보세요");
-      switchTab("fix");
-    });
-
     $("openPreviewBtn").addEventListener("click", () => {
       if (!currentHtml) { showToast("먼저 코드를 만들거나 예시 앱을 여세요"); return; }
       $("previewFrame").srcdoc = currentHtml;
@@ -1684,7 +1697,7 @@ ${html}`;
           const merged = [...pages];
           myApps.forEach(a => { if (!merged.some(m => m.repo === a.repo)) merged.push(a); });
           myApps = merged;
-          localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+          safeSetItem(KEY_APPS, JSON.stringify(myApps));
           renderMyApps();
         }
         if (!silent) showToast(`웹앱 ${pages.length}개 동기화됨`);
@@ -1709,7 +1722,7 @@ ${html}`;
         const fj = await (await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/index.html`, { headers })).json();
         const decoded = decodeURIComponent(escape(atob((fj.content || "").replace(/\s+/g, ""))));
         $("repoNameInput").value = repo;
-        localStorage.setItem(KEY_REPO, repo);
+        safeSetItem(KEY_REPO, repo);
         setCode(decoded, true, false);
         renderMyApps();
         showToast(`✅ ${repo} 불러옴!`);
@@ -1770,17 +1783,55 @@ ${html}`;
           body: JSON.stringify({ message: "Deploy from Vibe Studio Pro", content: btoa(unescape(encodeURIComponent(currentHtml))), ...(sha ? { sha } : {}) })
         });
         if (!put.ok) throw new Error(`HTTP ${put.status}`);
-        await fetch(`https://api.github.com/repos/${owner}/${repo}/pages`, { method: "POST", headers, body: JSON.stringify({ source: { branch: "main", path: "/" } }) }).catch(() => {});
         const url = `https://${owner}.github.io/${repo}/`;
         isDirty = false;
-        localStorage.setItem(KEY_DIRTY, "0");
-        localStorage.setItem(KEY_REPO, repo);
+        safeSetItem(KEY_DIRTY, "0");
+        safeSetItem(KEY_REPO, repo);
         myApps = [{ repo, url }, ...myApps.filter(a => a.repo !== repo)];
-        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        safeSetItem(KEY_APPS, JSON.stringify(myApps));
         renderMyApps();
-        $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;");
-        $("deployResult").innerHTML = `✅ 배포 완료! (30~60초 후 열림)<br><a href="${url}" target="_blank" style="color:var(--green);font-weight:700;">${url} ↗</a>`;
-        showToast("🚀 배포 완료!");
+        const pagesApi = `https://api.github.com/repos/${owner}/${repo}/pages`;
+        let pagesState = "pending"; // on | pending | error
+        let pagesDetail = "";
+        try {
+          const act = await fetch(pagesApi, { method: "POST", headers, body: JSON.stringify({ source: { branch: "main", path: "/" } }) });
+          if (act.ok) pagesState = "enabled";
+          else if (act.status === 409) pagesState = "already"; // 이미 켜져 있음 = 정상
+          else {
+            let msg = "";
+            try { const ej = await act.json(); msg = (ej && ej.message) || ""; } catch {}
+            const chk0 = await fetch(pagesApi, { headers });
+            if (chk0.ok) pagesState = "already";
+            else { pagesState = "error"; pagesDetail = `GitHub Pages ${act.status}${msg ? " · " + msg : ""}`; }
+          }
+          if (pagesState === "enabled" || pagesState === "already") {
+            let verified = false;
+            for (let i = 0; i < 3 && !verified; i++) {
+              const chk = await fetch(pagesApi, { headers });
+              if (chk.ok) verified = true;
+              else if (i < 2) await new Promise((r) => setTimeout(r, 1200));
+            }
+            if (verified) pagesState = "on";
+            else { pagesState = "pending"; pagesDetail = "Pages 설정 응답을 아직 확인하지 못했어요"; }
+          }
+        } catch (e) {
+          pagesState = "pending";
+          pagesDetail = (e && e.message) || "네트워크 오류";
+        }
+        const linkHtml = `<a href="${escHtml(url)}" target="_blank" style="color:var(--green);font-weight:700;">${escHtml(url)} ↗</a>`;
+        if (pagesState === "on") {
+          $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;");
+          $("deployResult").innerHTML = `✅ 배포 완료! GitHub Pages 켜짐 확인됨 (30~60초 후 열림)<br>${linkHtml}`;
+          showToast("🚀 배포 완료!");
+        } else if (pagesState === "pending") {
+          $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--orange);background:rgba(255,159,10,0.1);border:1px solid rgba(255,159,10,0.3);border-radius:12px;padding:10px 12px;");
+          $("deployResult").innerHTML = `⏳ 업로드 완료 · GitHub Pages 설정은 30~60초 뒤 확인 필요${pagesDetail ? "<br>" + escHtml(pagesDetail) : ""}<br>${linkHtml}`;
+          showToast("⏳ 업로드 완료 · 30~60초 뒤 열림");
+        } else {
+          $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--red);background:rgba(255,69,58,0.1);border:1px solid rgba(255,69,58,0.3);border-radius:12px;padding:10px 12px;");
+          $("deployResult").innerHTML = `⚠️ 파일은 올라갔지만 GitHub Pages를 켜지 못했어요${pagesDetail ? ": " + escHtml(pagesDetail) : ""}<br>저장소 Settings → Pages에서 main / 루트를 켜 주세요.<br>${linkHtml}`;
+          showToast("⚠️ Pages 설정 실패 · 파일은 업로드됨");
+        }
       } catch (e) {
         showToast(e.message || "배포 오류");
       } finally {
@@ -1825,8 +1876,8 @@ ${html}`;
         if (!host) throw new Error("Vercel 응답에 주소가 없습니다");
         const url = host.startsWith("http") ? host : `https://${host}`;
         isDirty = false;
-        localStorage.setItem(KEY_DIRTY, "0");
-        localStorage.setItem(KEY_REPO, projectName);
+        safeSetItem(KEY_DIRTY, "0");
+        safeSetItem(KEY_REPO, projectName);
         updateStatus();
         $("deployResult").setAttribute("style", "display:block;margin-top:10px;font-size:12.5px;color:var(--green);background:rgba(48,209,88,0.1);border:1px solid rgba(48,209,88,0.3);border-radius:12px;padding:10px 12px;");
         $("deployResult").innerHTML = `✅ Vercel 배포 완료! (10~30초 후 열림)<br><a href="${url}" target="_blank" style="color:var(--green);font-weight:700;">${url} ↗</a>`;
@@ -1879,7 +1930,7 @@ ${html}`;
         if (!del.ok && del.status !== 204) throw new Error(`HTTP ${del.status}`);
         $("deleteRepoDialog").close();
         myApps = myApps.filter(a => a.repo !== pendingDel);
-        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        safeSetItem(KEY_APPS, JSON.stringify(myApps));
         renderMyApps();
         $("repoNameInput").value = "";
         updateStatus();
@@ -1948,10 +1999,10 @@ ${html}`;
         await res.json().catch(() => ({}));
         const newUrl = `https://${owner}.github.io/${newRepo}/`;
         myApps = myApps.map(a => a.repo === oldRepo ? { ...a, repo: newRepo, url: newUrl } : a);
-        localStorage.setItem(KEY_APPS, JSON.stringify(myApps));
+        safeSetItem(KEY_APPS, JSON.stringify(myApps));
         if (($("repoNameInput").value || "").trim() === oldRepo || (localStorage.getItem(KEY_REPO) || "").trim() === oldRepo) {
           $("repoNameInput").value = newRepo;
-          localStorage.setItem(KEY_REPO, newRepo);
+          safeSetItem(KEY_REPO, newRepo);
           updateStatus();
         }
         renderMyApps();
@@ -1966,7 +2017,7 @@ ${html}`;
     });
 
     $("repoNameInput").addEventListener("input", () => {
-      localStorage.setItem(KEY_REPO, $("repoNameInput").value);
+      safeSetItem(KEY_REPO, $("repoNameInput").value);
       updateStatus();
     });
     $("resetDraftBtn").addEventListener("click", () => {
@@ -1975,16 +2026,16 @@ ${html}`;
       refLinks = [];
       fixRefLinks = [];
       fixRefImages = [];
-      localStorage.removeItem(KEY_CODE); localStorage.removeItem(KEY_PREV);
-      localStorage.removeItem(KEY_DIRTY); localStorage.removeItem(KEY_REPO);
-      localStorage.removeItem(KEY_IDEA); localStorage.removeItem(KEY_MEMOS);
+      safeRemoveItem(KEY_CODE); safeRemoveItem(KEY_PREV);
+      safeRemoveItem(KEY_DIRTY); safeRemoveItem(KEY_REPO);
+      safeRemoveItem(KEY_IDEA); safeRemoveItem(KEY_MEMOS);
       $("repoNameInput").value = "";
       $("refLinkInput").value = "";
       $("fixRefLinkInput").value = "";
       $("refLinkPanel").classList.remove("open");
       $("fixRefLinkPanel").classList.remove("open");
       createDesignSpec = ""; fixDesignSpec = "";
-      localStorage.removeItem(KEY_LAST_SPEC);
+      safeRemoveItem(KEY_LAST_SPEC);
       $("designSpecBox").style.display = "none"; $("designSpecText").textContent = "";
       $("fixDesignSpecBox").style.display = "none"; $("fixDesignSpecText").textContent = "";
       hideGenError("create"); hideGenError("fix");
@@ -2009,10 +2060,10 @@ ${html}`;
     });
     $("closeSettingsBtn").addEventListener("click", () => $("settingsDialog").close());
     $("saveSettingsBtn").addEventListener("click", () => {
-      localStorage.setItem(KEY_GEM, $("gemKeyInput").value.trim());
-      localStorage.setItem(KEY_GEM2, $("gemKey2Input").value.trim());
-      localStorage.setItem(KEY_GH, $("ghTokenInput").value.trim());
-      localStorage.setItem(KEY_VERCEL, $("vercelTokenInput").value.trim());
+      safeSetItem(KEY_GEM, $("gemKeyInput").value.trim());
+      safeSetItem(KEY_GEM2, $("gemKey2Input").value.trim());
+      safeSetItem(KEY_GH, $("ghTokenInput").value.trim());
+      safeSetItem(KEY_VERCEL, $("vercelTokenInput").value.trim());
       $("settingsDialog").close();
       updateStatus();
       syncRepos(true);
@@ -2033,11 +2084,11 @@ ${html}`;
         const txt = (await navigator.clipboard.readText()).trim();
         if (!txt.startsWith("VIBE_CFG:")) { showToast("먼저 사파리 ⚙️에서 '설정 전체 복사'를 눌러 주세요"); return; }
         const cfg = JSON.parse(decodeURIComponent(escape(atob(txt.slice(9)))));
-        if (cfg.g !== undefined) { $("gemKeyInput").value = cfg.g; localStorage.setItem(KEY_GEM, cfg.g); }
+        if (cfg.g !== undefined) { $("gemKeyInput").value = cfg.g; safeSetItem(KEY_GEM, cfg.g); }
         // 구버전 설정의 One AI 키(o)는 조용히 무시한다
-        if (cfg.g2 !== undefined) { $("gemKey2Input").value = cfg.g2; localStorage.setItem(KEY_GEM2, cfg.g2); }
-        if (cfg.h !== undefined) { $("ghTokenInput").value = cfg.h; localStorage.setItem(KEY_GH, cfg.h); }
-        if (cfg.v !== undefined) { $("vercelTokenInput").value = cfg.v; localStorage.setItem(KEY_VERCEL, cfg.v); }
+        if (cfg.g2 !== undefined) { $("gemKey2Input").value = cfg.g2; safeSetItem(KEY_GEM2, cfg.g2); }
+        if (cfg.h !== undefined) { $("ghTokenInput").value = cfg.h; safeSetItem(KEY_GH, cfg.h); }
+        if (cfg.v !== undefined) { $("vercelTokenInput").value = cfg.v; safeSetItem(KEY_VERCEL, cfg.v); }
         updateStatus();
         syncRepos(true);
         showToast("✅ 키 한 번에 불러오기 완료!");
@@ -2100,13 +2151,13 @@ ${html}`;
     }
 
     $("ideaInput").addEventListener("input", () => {
-      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+      safeSetItem(KEY_IDEA, $("ideaInput").value);
       $("clearIdeaBtn").style.display = $("ideaInput").value.trim() ? "grid" : "none";
       updateModePrediction();
     });
     $("clearIdeaBtn").addEventListener("click", () => {
       $("ideaInput").value = "";
-      localStorage.removeItem(KEY_IDEA);
+      safeRemoveItem(KEY_IDEA);
       $("clearIdeaBtn").style.display = "none";
       updateModePrediction();
       $("ideaInput").focus();
@@ -2115,7 +2166,7 @@ ${html}`;
       ideaStep++;
       if (aiIdeaQueue.length > 0) {
         $("ideaInput").value = aiIdeaQueue.shift();
-        localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+        safeSetItem(KEY_IDEA, $("ideaInput").value);
         $("clearIdeaBtn").style.display = "grid";
         updateModePrediction();
         return;
@@ -2125,7 +2176,7 @@ ${html}`;
         await fetchMoreAiIdeas();
         if (aiIdeaQueue.length > 0) {
           $("ideaInput").value = aiIdeaQueue.shift();
-          localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+          safeSetItem(KEY_IDEA, $("ideaInput").value);
           $("clearIdeaBtn").style.display = "grid";
           updateModePrediction();
           showToast("✨ 새 AI 아이디어 생성됨");
@@ -2133,7 +2184,7 @@ ${html}`;
         }
       }
       setRandomIdea(true);
-      localStorage.setItem(KEY_IDEA, $("ideaInput").value);
+      safeSetItem(KEY_IDEA, $("ideaInput").value);
     });
 
     // 🛡️ 기본 시작은 언제나 '✨ 새 앱' — 저장하지 않은 작업(dirty)이 없으면 지난 세션의 저장소 이름을 붙이지 않는다
@@ -2142,7 +2193,7 @@ ${html}`;
       if (savedRepo) $("repoNameInput").value = savedRepo;
     } else {
       $("repoNameInput").value = "";
-      localStorage.removeItem(KEY_REPO);
+      safeRemoveItem(KEY_REPO);
     }
     const savedIdea = localStorage.getItem(KEY_IDEA) || "";
     if (savedIdea.trim()) {
@@ -2160,7 +2211,7 @@ ${html}`;
       const del = e.target.closest("[data-draft-del]");
       if (del) {
         drafts.splice(Number(del.dataset.draftDel), 1);
-        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        safeSetItem(KEY_DRAFTS, JSON.stringify(drafts));
         renderDrafts();
         showToast("임시 작업 삭제됨");
         return;
@@ -2172,12 +2223,12 @@ ${html}`;
         if (!item) return;
         drafts.splice(idx, 1);
         saveCurrentToDrafts();
-        localStorage.setItem(KEY_DRAFTS, JSON.stringify(drafts));
+        safeSetItem(KEY_DRAFTS, JSON.stringify(drafts));
         $("repoNameInput").value = item.repo || "";
-        localStorage.setItem(KEY_REPO, item.repo || "");
+        safeSetItem(KEY_REPO, item.repo || "");
         if (item.idea) {
           $("ideaInput").value = item.idea;
-          localStorage.setItem(KEY_IDEA, item.idea);
+          safeSetItem(KEY_IDEA, item.idea);
           $("clearIdeaBtn").style.display = "grid";
         }
         memos = [...(item.memos || [])];
